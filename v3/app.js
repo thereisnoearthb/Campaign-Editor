@@ -205,6 +205,7 @@
       label: 'Stage by stage',
       fields: [
         { k: 'layout', label: 'How the stages sit', type: 'select', tr: false, options: [
+          { v: 'row', label: 'One row of cells across the page' },
           { v: 'grid', label: 'Two columns, every stage on the page at once' },
           { v: 'tabs', label: 'One at a time, opened from tabs' },
           { v: 'cards', label: 'One card per stage, the next riding up as you scroll' }
@@ -468,6 +469,20 @@
           { k: 'when', label: 'Date or label', type: 'text', hint: 'A year, a date, or a short word like "Since then". Sits on the rule.' },
           { k: 'title', label: 'Heading (optional)', type: 'text' },
           { k: 'text', label: 'Note', type: 'textarea', rows: 3 }
+        ]
+      }
+    },
+    instagram: {
+      label: 'Instagram posts',
+      fields: [
+        { k: 'heading', label: 'Headline', type: 'text' },
+        { k: 'intro', label: 'Paragraph above the posts', type: 'textarea', rows: 3, hint: 'Optional. A line under the headline. Leave it empty and nothing shows.' }
+      ],
+      list: {
+        k: 'items', name: 'Post', add: 'Add a post link',
+        fields: [
+          { k: 'url', label: 'Instagram post link', type: 'igurl', tr: false, notype: true,
+            hint: 'Paste a public post or reel link, like instagram.com/p/ABC123/. Any account works. Six posts show at a time and Load more brings the next six.' }
         ]
       }
     },
@@ -1064,6 +1079,14 @@
       '<select class="input" id="shared-button-' + si + '" data-shared-button="' + si + '">' + buttonOptions(section.sharedButtonStyle, 'Follow campaign', true) + '</select></div>';
   }
 
+  /* what the panel says under a post link: nothing yet, the post it found, or why it is not one */
+  function igStatusText(raw, found) {
+    var v = String(raw || '').trim();
+    if (!v) return 'Paste a post or reel link. It becomes the real post on the page.';
+    if (found) return 'Post found: ' + found.url;
+    return 'That is not an Instagram post or reel link, so no card is drawn for it.';
+  }
+
   function fieldHtml(si, ii, f, section, lang) {
     var id = 'f-' + si + '-' + (ii === '' ? 'x' : ii) + '-' + f.k;
     if (f.type === 'icon') {
@@ -1106,6 +1129,17 @@
       (follows ? '<span class="field__lang" data-follows-default>Follows default</span>' : '') + '</label>' +
       (translating ? '' : sizePickHtml(si, ii, f, section));
     var hint = f.hint ? '<p class="field__hint">' + esc(f.hint) + '</p>' : '';
+
+    if (f.type === 'igurl') {
+      /* one post link. It is checked as it is typed, so a wrong row is named here rather than
+         silently left off the page */
+      var igVal = String(readVal(section, ii, f.k) || '');
+      var igFound = CS.igPost(igVal);
+      return '<div class="field">' + label +
+        '<input class="input" type="text" id="' + id + '" value="' + esc(igVal) + '" autocomplete="off" spellcheck="false"' + data + '>' +
+        '<p class="field__status' + (igVal && !igFound ? ' field__status--bad' : '') + '" data-igstatus>' +
+        esc(igStatusText(igVal, igFound)) + '</p>' + hint + '</div>';
+    }
 
     if (f.type === 'caption') {
       var capBox = f.rich
@@ -1410,11 +1444,18 @@
         var lines = String(section.code).split('\n').length;
         return lines + (lines === 1 ? ' line of code' : ' lines of code');
       })() : 'Nothing yet';
-      case 'stages': return (section.items || []).length + (section.layout === 'grid' ? ' stages, two columns' : ' stages, one at a time');
+      case 'stages': return (section.items || []).length + (section.layout === 'row' ? ' stages, one row of cells' : section.layout === 'grid' ? ' stages, two columns' : section.layout === 'cards' ? ' stages, one card each' : ' stages, one at a time');
       case 'compare': return (section.beforeLabel || section.afterLabel)
         ? [section.beforeLabel, section.afterLabel].filter(Boolean).join(' / ')
         : 'Nothing yet';
       case 'voices': return (section.items || []).length + ' cards';
+      case 'instagram': return (function () {
+        var rows = (section.items || []).length;
+        var posts = CS.igPostsOf(section).length;
+        if (!rows) return 'no posts yet, not on the page';
+        if (!posts) return rows + (rows === 1 ? ' link, not a post' : ' links, none a post');
+        return posts + (posts === 1 ? ' post' : ' posts') + (rows > posts ? ' \u00b7 ' + (rows - posts) + ' not a post' : '');
+      })();
       case 'actions': return (section.items || []).length + ' actions';
       case 'share': return 'caption ' + CS.shareCaption(state, section).length + ' characters';
       case 'cards': return (section.items || []).length + ' cards';
@@ -1445,9 +1486,11 @@
     }
     var campBg = campaignBg();
     var ownBg = /^#[0-9a-f]{6}$/i.test(String(section.bg || '')) ? section.bg.toLowerCase() : '';
-    var bgPick = !ownBg ? 'default' : (ownBg === '#ffffff' ? 'white' : (ownBg === '#000000' ? 'black' : 'custom'));
+    var bgPick = String(section.bg || '') === 'campaign' ? 'campaign'
+      : (!ownBg ? 'default' : (ownBg === '#ffffff' ? 'white' : (ownBg === '#000000' ? 'black' : 'custom')));
     var bgChoices = [
       { v: 'default', label: 'Default' },
+      { v: 'campaign', label: 'Campaign colour' },
       { v: 'white', label: 'White' },
       { v: 'black', label: 'Black' },
       { v: 'custom', label: 'Custom colour' }
@@ -1697,6 +1740,12 @@
     }).join('');
   }
 
+  /* a campaign's own credit sentence, when it has one that says something */
+  function campaignCredit() {
+    var v = state.campaign && state.campaign.creditLine;
+    return typeof v === 'string' && v.trim() !== '';
+  }
+
   function renderCampaignImages() {
     if (els.favicon) els.favicon.innerHTML = campImageHtml('favicon', 'Page icon', 'square');
     if (els.share) els.share.innerHTML = campImageHtml('shareImage', 'Share image', '1200 × 630');
@@ -1706,7 +1755,16 @@
     });
     renderSocialExtra();
     document.getElementById('c-button-style').value = state.campaign.buttonStyle || '';
-    document.getElementById('c-footer-text').value = textForLanguage(state.campaign, 'footerText', CS.footerText(state), editLang);
+    var footerField = document.getElementById('c-footer-text');
+    if (footerField) {
+      footerField.value = campaignCredit()
+        ? String(state.campaign.creditLine)
+        : textForLanguage(state.campaign, 'footerText', CS.footerText(state), editLang);
+      var footerHint = document.getElementById('c-footer-hint');
+      if (footerHint) footerHint.textContent = campaignCredit()
+        ? 'The whole line at the bottom of the page. Leave it blank to use the standard credit.'
+        : 'The words after the fixed ThereIsNoEarthB credit. Leave blank to show only the credit.';
+    }
     if (els.description) els.description.value = textForLanguage(state.campaign, 'description', state.campaign.description || '', editLang);
     if (els.url) els.url.value = state.campaign.url || '';
   }
@@ -1927,6 +1985,7 @@
     stages: { desc: 'Tabs that open one stage at a time.', glyph: 'M3 4h5v3H3zM9 4h5v3H9zM15 4h6v3h-6zM3 9h18v11H3z' },
     compare: { desc: 'Two photos with a divider you can drag.', glyph: 'M3 4h8v16H3zM13 4h8v16h-8zM12 2v20h-.6V2z' },
     voices: { desc: 'Quotes and video from people, grouped by language.', glyph: 'M4 5h16v9H9l-5 5zM7 8h10v1.4H7zM7 11h7v1.4H7z' },
+    instagram: { desc: 'Real Instagram posts from pasted links, three across on desktop.', glyph: 'M3 3h18v18H3zM6.5 6.5h4.2v4.2H6.5zM13 6.5h4.5v1.5H13zM13 9.5h4.5v1.5H13zM6.5 13h11v1.5h-11zM6.5 16h8v1.5h-8z' },
     actions: { desc: 'Buttons one under another, or numbered steps with a row of buttons. The panel switches between the two shapes.', glyph: 'M3 5h12v5H3zM17 5h4v5h-4zM3 12h18v1.6H3zM3 15h12v1.6H3z' },
     header: { desc: 'Logo, name, menu links and one button.', glyph: 'M3 4h4v4H3zM9 5h12v1.6H9zM9 8h7v1.4H9zM3 13h18v1.6H3zM3 17h18v1.6H3z' },
     dp: { desc: 'A profile picture your visitors can download, with their name on it.', glyph: 'M11 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM2 22c0-5 4-9 9-9s9 4 9 9z' },
@@ -2234,9 +2293,35 @@
     return out;
   }
 
+  /* The preview's icon. The preview is a document with a tab of its own, so the tab needs a real
+     picture, and it should be the picture the download writes as favicon-32.png: the project's icon
+     centre-cropped to 32px exactly as the export crops it, or the bundled There Is No Earth B mark
+     when no icon is uploaded. Cutting is async (the picture has to load), so the result is kept per
+     icon: the preview is rebuilt on every keystroke and an unchanged icon must not be cut again. */
+  var previewIconCache = { source: null, dataUrl: '', promise: null };
+  function previewIconSource() {
+    return String((state.campaign && state.campaign.favicon) || '');
+  }
+  function previewIcon() {
+    var source = previewIconSource();
+    if (previewIconCache.source === source && previewIconCache.promise) return previewIconCache.promise;
+    var entry = { source: source, dataUrl: '', promise: null };
+    entry.promise = source ? cropPng(source, 32, 32) : Promise.resolve(defaultIconPng(32));
+    previewIconCache = entry;
+    entry.promise.then(function (url) {
+      if (previewIconCache !== entry) return;
+      entry.dataUrl = url;
+      /* the page may have been written before the icon was ready: write it once more with the icon */
+      if (lastPreviewHtml && lastPreviewHtml.indexOf(url) === -1) schedulePreview();
+    }, function () { /* an icon that cannot be read leaves the page the mark it already has */ });
+    return entry.promise;
+  }
+  function previewIconNow() { return previewIconCache.dataUrl || ''; }
+
   function renderPreview() {
     if (suppressPreview) return;
-    var site = CS.buildSite(state, { inline: true, preview: true, language: editLang, imageMap: previewImages() });
+    previewIcon();
+    var site = CS.buildSite(state, { inline: true, preview: true, language: editLang, imageMap: previewImages(), icon: previewIconNow() });
     var y = readPreviewScroll();
     if (y > 0) previewScrollAt = y;
     pendingScroll = previewScrollAt;
@@ -2392,6 +2477,9 @@
     '.stages__grid>li[data-ce-item].ce-gutter>.ce-grip--item{left:auto;right:4px;top:-9px;transform:none}',
     '.voices__list>li[data-ce-item].ce-gutter{padding-left:0}',
     '.voices__list>li[data-ce-item].ce-gutter>.ce-grip--item{left:auto;right:4px;top:-9px;transform:none}',
+    /* the voices list stacks in columns, so a card with nothing in it yet has no height of its own.
+       In the preview it keeps a marked box, so a card that was just added can be seen and dragged. */
+    '.voices__list>.vcard--blank{min-height:12rem;border:1.5px dashed rgba(46,74,121,.45);border-radius:10px;background:rgba(46,74,121,.03)}',
     '.history__grid>li[data-ce-item].ce-gutter{padding-left:0}',
     '.history__grid>li[data-ce-item].ce-gutter>.ce-grip--item{left:auto;right:4px;top:-9px;transform:none}',
     '.figures__cells>li[data-ce-item].ce-gutter{padding-left:0}',
@@ -3945,6 +4033,9 @@
     if (t.dataset && t.dataset.camp) {
       if (editLang !== primaryLang() && LOCAL_CAMPAIGN.indexOf(t.dataset.camp) >= 0) setLocaleText(state.campaign, t.dataset.camp, editLang, t.value);
       else if (t.dataset.camp === 'photoRadius' && String(t.value).trim() === '') delete state.campaign.photoRadius;
+      /* a campaign that carries its own credit sentence keeps it in the same field, so typing
+         there still changes the footer rather than doing nothing */
+      else if (t.dataset.camp === 'footerText' && campaignCredit()) state.campaign.creditLine = t.value;
       else state.campaign[t.dataset.camp] = t.value;
       if (t.dataset.camp === 'accent') { setAccentHex(t.value); renderThemes(); }
       schedulePreview();
@@ -4087,6 +4178,7 @@
         var secPick = state.sections[Number(t.dataset.si)];
         if (!secPick) return;
         if (t.value === 'default') secPick.bg = '';
+        else if (t.value === 'campaign') secPick.bg = 'campaign';
         else if (t.value === 'white') secPick.bg = '#ffffff';
         else if (t.value === 'black') secPick.bg = '#000000';
         else if (t.value === 'custom') {
@@ -4143,6 +4235,18 @@
         var capSec = state.sections[Number(t.dataset.si)];
         var capMeter = t.closest('.field') && t.closest('.field').querySelector('[data-meter="caption"]');
         if (capSec && capMeter) capMeter.textContent = captionMeterText(capSec);
+      }
+      /* a post link is checked as it is typed: the line under the box says what it found, or why
+         no card will be drawn for it */
+      if (t.dataset.k === 'url' && (state.sections[Number(t.dataset.si)] || {}).type === 'instagram') {
+        var igField = t.closest('.field');
+        var igLine = igField && igField.querySelector('[data-igstatus]');
+        if (igLine) {
+          var igRaw = String(t.value || '').trim();
+          var igOk = CS.igPost(igRaw);
+          igLine.textContent = igStatusText(igRaw, igOk);
+          igLine.className = 'field__status' + (igRaw && !igOk ? ' field__status--bad' : '');
+        }
       }
       if (t.dataset.k === 'video') {
         var vField = t.closest('.field');
@@ -5403,7 +5507,7 @@
 
   /* the build this file came out of. It is written into the zip when the build is made, so a
      screenshot can say which build it is instead of it being a guess. */
-  var BUILD_ID = 'v1.0';
+  var BUILD_ID = '1.0';
 
   var dragFrom = null;
 
@@ -6183,7 +6287,6 @@
      from what is on screen right now rather than the last saved copy. */
   function previewInTab() {
     try {
-      var site = CS.buildSite(state, { inline: true, preview: true, language: editLang, hideSwitcher: true, imageMap: previewImages() });
       /* the tab opens the preview page itself, at its own address, and the page is written into it:
          a blob address cannot play a video, and a real address can */
       var win = window.open('preview.html', '_blank');
@@ -6191,12 +6294,27 @@
         toast('The browser blocked the new tab. Allow pop-ups for this page and try again.');
         return;
       }
+      /* The tab asks for the page as soon as it is ready, and the icon has to be cut before the page
+         can carry it, so the ask is remembered and answered as soon as both are in hand. The window
+         is opened before any of that, in the click itself, or the browser treats it as a pop-up. */
+      var html = '';
+      var asked = false;
+      var send = function () {
+        if (!asked || !html) return;
+        try { win.postMessage({ pvHtml: html }, location.origin); } catch (err) {}
+      };
       var deliver = function (e) {
         if (e.source !== win || !e.data || !e.data.pvAsk) return;
-        try { win.postMessage({ pvHtml: site.html }, location.origin); } catch (err) {}
+        asked = true;
+        send();
       };
       window.addEventListener('message', deliver);
       setTimeout(function () { window.removeEventListener('message', deliver); }, 60000);
+      previewIcon().then(function (icon) { return icon; }, function () { return ''; }).then(function (icon) {
+        if (!win || win.closed) return;
+        html = CS.buildSite(state, { inline: true, preview: true, language: editLang, hideSwitcher: true, imageMap: previewImages(), icon: icon }).html;
+        send();
+      });
       toast('Opened in a new tab. Resize the window to check the phone and desktop widths.');
     } catch (err) {
       toast(err && err.message ? err.message : 'The page could not be opened.');
@@ -7184,6 +7302,11 @@
         p.secs.forEach(function (s) { if (!pageName && s.type === 'hero') pageName = impClean(s.headline); });
       }
       if (pageName) state.campaign.name = pageName;
+      /* the placeholder words belong to the campaign the editor opens with, not to a page that was
+         imported: an imported campaign keeps the standard footer, the page's own footer words and
+         the description it had before the placeholder campaign existed */
+      delete state.campaign.creditLine;
+      if (state.campaign.description === 'Your campaign description') delete state.campaign.description;
       lastImportReport = p.report;
       afterStructureChange('Replace with a page');
     } else {
@@ -7272,26 +7395,7 @@
 
   /* small hook so the build can be checked automatically */
   /* a small, quiet stamp in the bar: build 20261221bi-1042 */
-  (function showBuildStamp() {
-    var bar = document.querySelector('.topbar__brand') || document.querySelector('.topbar');
-    if (!bar) return;
-    var stamp = document.createElement('span');
-    stamp.className = 'build-stamp';
-    stamp.id = 'build-stamp';
-    stamp.title = 'The build of the editor you are looking at';
-    stamp.textContent = 'build ' + BUILD_ID;
-    bar.appendChild(stamp);
-    /* the bar has no room for the stamp on a phone, so the same line sits in the More menu,
-       which is where a phone keeps the rest of the bar */
-    document.documentElement.setAttribute('data-build', BUILD_ID);
-    var panel = document.querySelector('#more-menu .menu__panel');
-    if (panel) {
-      var note = document.createElement('p');
-      note.className = 'menu__note';
-      note.textContent = 'build ' + BUILD_ID;
-      panel.appendChild(note);
-    }
-  })();
+  document.documentElement.setAttribute('data-build', BUILD_ID);
 
   window.CampaignEditor = {
     getState: function () { return clone(state); },
