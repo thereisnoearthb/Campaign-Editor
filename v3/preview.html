@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Preview</title>
+<!-- The tab's own icon. A page whose document is replaced by document.write does not pick up the
+     icon the new head links, so the tab keeps whatever icon this page itself declared. This one is
+     the bundled There Is No Earth B mark, the same file the download writes as favicon-32.png, so
+     the preview tab always shows an icon; the campaign's own icon is nudged in on top of it. -->
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   html, body { margin: 0; height: 100%; background: #f7f3ec; color: #211d18; }
   .pv-wait { display: grid; place-items: center; height: 100%; margin: 0; padding: 2rem; text-align: center;
