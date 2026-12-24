@@ -482,6 +482,22 @@
     return markText(esc(s));
   }
 
+  /* Prose reads as paragraphs. Any run of line breaks, one or five, is a single paragraph break, so
+     the space between paragraphs is the same however many times Enter was pressed; and a field with
+     no break in it comes back exactly as rich() made it, so a one-paragraph field never moves.
+     The editor writes Enter as <br>, so both spellings count: the raw newline and the break tag. */
+  var PROSE_BREAK = /(?:[ \t]*(?:\r?\n|<br\s*\/?>)[ \t]*)+/i;
+  function prose(v) {
+    var s = String(v == null ? '' : v);
+    var html = hasInlineMarkup(s) ? sanitizeInline(s) : markText(esc(s));
+    var parts = html.split(new RegExp(PROSE_BREAK.source, 'gi'))
+      .map(function (p) { return p.replace(/^\s+|\s+$/g, ''); })
+      .filter(Boolean);
+    if (!parts.length) return '';
+    if (parts.length === 1) return parts[0];
+    return parts.map(function (p) { return '<span class="para">' + p + '</span>'; }).join('');
+  }
+
   function paras(text) {
     var parts = String(text || '').split(/\n{2,}/).map(function (s) { return s.trim(); }).filter(Boolean);
     return parts.map(function (p) { return '<p>' + rich(p).replace(/\n/g, '<br>') + '</p>'; }).join('\n        ');
@@ -1189,13 +1205,13 @@
         '</p>' : '';
     }
     var text = (s.headline ? '<h1' + T(pre, 'headline') + '>' + rich(s.headline) + '</h1>' : '') +
-      (s.standfirst ? '<p class="standfirst"' + T(pre, 'standfirst') + '>' + rich(s.standfirst) + '</p>' : '') +
+      (s.standfirst ? '<p class="standfirst"' + T(pre, 'standfirst') + '>' + prose(s.standfirst) + '</p>' : '') +
       (points.length ? '<ul class="hero__points">' + points.map(function (o) {
-        return '<li><span' + T(pre, 'items.' + o.n + '.text') + '>' + rich(o.i.text) + '</span></li>';
+        return '<li><span' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</span></li>';
       }).join('') + '</ul>' : '') +
-      (s.pointsNote ? '<p class="hero__note"' + T(pre, 'pointsNote') + '>' + rich(s.pointsNote) + '</p>' : '') +
+      (s.pointsNote ? '<p class="hero__note"' + T(pre, 'pointsNote') + '>' + prose(s.pointsNote) + '</p>' : '') +
       acts +
-      (s.small ? '<p class="hero__small"' + T(pre, 'small') + '>' + rich(s.small) + '</p>' : '');
+      (s.small ? '<p class="hero__small"' + T(pre, 'small') + '>' + prose(s.small) + '</p>' : '');
     var media = heroMediaHtml(s, inline, imageMap);
     if (cover) {
       /* the picture fills the block and crops to cover, so it never stretches; the shade sits
@@ -1248,7 +1264,7 @@
     }
     var out = [secOpen(s, 'figures figures--' + layout, accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="figures__title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     if (layout === 'lead') {
       var lead = items[0];
       var rest = items.slice(1);
@@ -1292,7 +1308,7 @@
     }
     /* a quiet line under the figures: where the numbers come from, and a word that jumps to the
        Sources section or to an outside page. Nothing at all when it is empty. */
-    if (oneLine(s.note)) out.push('    <p class="figures__note"' + T(pre, 'note') + '>' + rich(s.note) + '</p>');
+    if (oneLine(s.note)) out.push('    <p class="figures__note"' + T(pre, 'note') + '>' + prose(s.note) + '</p>');
     out.push('  </div>', '</section>');
     return out.join('\n');
   }
@@ -1309,7 +1325,7 @@
         out.push('        <li>' +
           (o.i.when ? '<span class="timeline__when"' + T(pre, 'items.' + o.n + '.when') + '>' + esc(o.i.when) + '</span>' : '') +
           (o.i.title ? '<h3 class="timeline__title"' + T(pre, 'items.' + o.n + '.title') + '>' + esc(o.i.title) + '</h3>' : '') +
-          (o.i.text ? '<p' + T(pre, 'items.' + o.n + '.text') + '>' + rich(o.i.text) + '</p>' : '') +
+          (o.i.text ? '<p' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</p>' : '') +
           '</li>');
       });
       out.push('      </ol>');
@@ -1371,7 +1387,7 @@
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
     /* the thin rule with the arrow is gone: the rail already numbers the stages, so the rule said the
        same thing twice. stageBarHtml stays for a section that asks for it, but nothing calls it now. */
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    </div>');
     /* the four stages run down a rail on the left: the number lives on the dot, so the card carries
        only the name and the words, and the dot that is open says which stage is being read */
@@ -1391,9 +1407,9 @@
         '<span class="scards__dot" aria-hidden="true">' + (k + 1) + '</span>' +
         '<div class="scards__text"><span class="scards__n scards__n--sr">Stage ' + (k + 1) + '</span>' +
         (o.i.title ? '<h3 class="scards__name"' + T(pre, 'items.' + o.n + '.title') + '>' + esc(o.i.title) + '</h3>' : '') +
-        (o.i.text ? '<p class="scards__line"' + T(pre, 'items.' + o.n + '.text') + '>' + rich(o.i.text) + '</p>' : '') +
+        (o.i.text ? '<p class="scards__line"' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</p>' : '') +
         (o.i.problem ? '<p class="scards__problem"><span class="scards__flag" aria-hidden="true">\u2691</span>' +
-          '<span class="scards__ptext"' + T(pre, 'items.' + o.n + '.problem') + '>' + rich(o.i.problem) + '</span></p>' : '') +
+          '<span class="scards__ptext"' + T(pre, 'items.' + o.n + '.problem') + '>' + prose(o.i.problem) + '</span></p>' : '') +
         '</div>' +
         (img ? '<div class="scards__media">' + img + '</div>' : '') +
         '</li>');
@@ -1412,13 +1428,13 @@
     if (!items.length) return '';
     var out = [secOpen(s, 'timeline-sec', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <ol class="timeline">');
     items.forEach(function (o) {
       out.push('      <li>' +
         (o.i.when ? '<span class="timeline__when"' + T(pre, 'items.' + o.n + '.when') + '>' + esc(o.i.when) + '</span>' : '') +
         (o.i.title ? '<h3 class="timeline__title"' + T(pre, 'items.' + o.n + '.title') + '>' + rich(o.i.title) + '</h3>' : '') +
-        (o.i.text ? '<p class="timeline__text"' + T(pre, 'items.' + o.n + '.text') + '>' + rich(o.i.text) + '</p>' : '') +
+        (o.i.text ? '<p class="timeline__text"' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</p>' : '') +
         '</li>');
     });
     out.push('    </ol>');
@@ -1599,7 +1615,7 @@
     var id = 'st' + pre.replace('.', '');
     var out = [secOpen(s, 'stages', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title" id="' + id + '-h"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <div class="stage-nav" role="tablist" aria-label="' + esc(s.heading || 'Stages') + '">');
     items.forEach(function (o, k) {
       out.push('      <button type="button" class="stage-tab' + (k === 0 ? ' is-on' : '') + '" role="tab" id="' + id + '-tab-' + (k + 1) + '" aria-controls="' + id + '-panel-' + (k + 1) + '"' +
@@ -1615,8 +1631,8 @@
       out.push('    <div class="stage-panel' + (img ? ' stage-panel--media' : '') + '" id="' + id + '-panel-' + (k + 1) + '" role="tabpanel" aria-labelledby="' + id + '-tab-' + (k + 1) + '"' + (k === 0 ? '' : ' hidden') + '>');
       out.push('      <div class="stage-panel__text">' +
         (o.i.title ? '<h3' + T(pre, 'items.' + o.n + '.title') + '>' + esc(o.i.title) + '</h3>' : '') +
-        (o.i.text ? '<p' + T(pre, 'items.' + o.n + '.text') + '>' + rich(o.i.text) + '</p>' : '') +
-        (o.i.problem ? '<p class="scards__problem"><span class="scards__flag" aria-hidden="true">\u2691</span><span class="scards__ptext"' + T(pre, 'items.' + o.n + '.problem') + '>' + rich(o.i.problem) + '</span></p>' : '') + '</div>');
+        (o.i.text ? '<p' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</p>' : '') +
+        (o.i.problem ? '<p class="scards__problem"><span class="scards__flag" aria-hidden="true">\u2691</span><span class="scards__ptext"' + T(pre, 'items.' + o.n + '.problem') + '>' + prose(o.i.problem) + '</span></p>' : '') + '</div>');
       if (img) out.push('      <div class="stage-panel__media">' + img + '</div>');
       out.push('    </div>');
     });
@@ -1631,7 +1647,7 @@
     if (!items.length) return '';
     var out = [secOpen(s, 'stages stages--grid', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <ol class="stages__grid">');
     items.forEach(function (o) {
       var n = o.n + 1;
@@ -1640,12 +1656,12 @@
       var img = imgSlot('stage-' + n, inline, imageMap, altOf(o.i, 'image'), 640, 400, 'stages__img', false);
       out.push('      <li class="stages__item"><p class="stages__head"><span class="stages__n" aria-hidden="true">' + n + '</span>' +
         '<span' + T(pre, 'items.' + o.n + '.title') + '>' + esc(o.i.title) + '</span></p>' +
-        (o.i.text ? '<p class="stages__note"' + T(pre, 'items.' + o.n + '.text') + '>' + rich(o.i.text) + '</p>' : '') +
-        (o.i.problem ? '<p class="scards__problem"><span class="scards__flag" aria-hidden="true">\u2691</span><span class="scards__ptext"' + T(pre, 'items.' + o.n + '.problem') + '>' + rich(o.i.problem) + '</span></p>' : '') +
+        (o.i.text ? '<p class="stages__note"' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</p>' : '') +
+        (o.i.problem ? '<p class="scards__problem"><span class="scards__flag" aria-hidden="true">\u2691</span><span class="scards__ptext"' + T(pre, 'items.' + o.n + '.problem') + '>' + prose(o.i.problem) + '</span></p>' : '') +
         (img ? '<div class="stages__media">' + img + '</div>' : '') + '</li>');
     });
     out.push('    </ol>');
-    if (s.facts) out.push('    <p class="stages__facts"' + T(pre, 'facts') + '>' + rich(s.facts) + '</p>');
+    if (s.facts) out.push('    <p class="stages__facts"' + T(pre, 'facts') + '>' + prose(s.facts) + '</p>');
     if (s.source) {
       var srcHref = liveHref(s.sourceUrl);
       out.push('    <p class="stages__source"' + T(pre, 'source') + '>' +
@@ -1662,15 +1678,15 @@
     if (!items.length) return '';
     var out = [secOpen(s, 'stages stages--row', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <ol class="stages__cells">');
     items.forEach(function (o, k) {
       var img = imgSlot('stage-' + (o.n + 1), inline, imageMap, altOf(o.i, 'image'), 640, 400, 'stages__cell-img', false);
       out.push('      <li class="stages__cell">' +
         '<span class="stages__cell-n" aria-hidden="true">' + (k + 1) + '</span>' +
         (o.i.title ? '<h3 class="stages__cell-title"' + T(pre, 'items.' + o.n + '.title') + '>' + esc(o.i.title) + '</h3>' : '') +
-        (o.i.text ? '<p class="stages__cell-text"' + T(pre, 'items.' + o.n + '.text') + '>' + rich(o.i.text) + '</p>' : '') +
-        (o.i.problem ? '<p class="scards__problem"><span class="scards__flag" aria-hidden="true">\u2691</span><span class="scards__ptext"' + T(pre, 'items.' + o.n + '.problem') + '>' + rich(o.i.problem) + '</span></p>' : '') +
+        (o.i.text ? '<p class="stages__cell-text"' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</p>' : '') +
+        (o.i.problem ? '<p class="scards__problem"><span class="scards__flag" aria-hidden="true">\u2691</span><span class="scards__ptext"' + T(pre, 'items.' + o.n + '.problem') + '>' + prose(o.i.problem) + '</span></p>' : '') +
         (img ? '<div class="stages__cell-media">' + img + '</div>' : '') +
         '</li>');
     });
@@ -1689,7 +1705,7 @@
     if (!hasBefore && !hasAfter && !PREVIEW) return '';
     var out = [secOpen(s, 'toggle', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <div class="toggle" data-toggle>');
     if (hasBefore && hasAfter) {
       out.push('      <div class="toggle__switch" role="group" aria-label="Before and after">' +
@@ -1728,7 +1744,7 @@
     if (!items.length) return '';
     var out = [secOpen(s, 'stepper', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <div class="stepper" data-stepper>');
     out.push('      <ol class="stepper__dots" aria-hidden="true"><li>Choose</li><li>Do it</li><li>Done</li></ol>');
     out.push('      <div class="stepper__pick" role="group" aria-label="' + esc(s.heading || 'Choose an action') + '">');
@@ -1767,7 +1783,7 @@
     if (!before && !after) return '';
     var out = [secOpen(s, 'compare', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <div class="compare__frame" style="--pos:50%">');
     if (before && after) {
       out.push('      <figure class="compare__layer compare__layer--before">' + before +
@@ -1842,7 +1858,7 @@
     });
     var out = [secOpen(s, 'voices', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     if (seen.size > 1) {
       out.push('    <div class="voice-nav" role="group" aria-label="Filter testimonials by language">');
       out.push('      <button type="button" data-lang="" aria-pressed="true">All</button>');
@@ -1984,12 +2000,12 @@
     if (!items.length && !s.heading && !s.intro && !steps.length) return '';
     var out = [secOpen(s, 'actions', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="act__intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="act__intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     if (steps.length) {
       out.push('    <ol class="steps">');
       steps.forEach(function (line, k) {
         out.push('      <li class="steps__row"><span class="steps__n" aria-hidden="true">' + (k + 1) + '.</span>' +
-          '<span' + T(pre, 'steps.' + k) + '>' + rich(line) + '</span></li>');
+          '<span' + T(pre, 'steps.' + k) + '>' + prose(line) + '</span></li>');
       });
       out.push('    </ol>');
     }
@@ -2024,7 +2040,7 @@
     if (!items.length && !s.heading && !s.intro) return '';
     var out = [secOpen(s, 'actions', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <ul class="actions">');
     items.forEach(function (o) {
       var i = o.i, n = o.n;
@@ -2067,7 +2083,7 @@
     open = open.replace(/>$/, ' data-caption="' + esc(caption) + '" data-title="' + esc(title) + '" data-share-url="' + esc(url) + '">');
     var out = [open, '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <ul class="share__list">');
     items.forEach(function (c) {
       var needsUrl = !!c.needsUrl;
@@ -2099,7 +2115,7 @@
     var plain = s.style === 'plain';
     var out = [secOpen(s, 'cards' + (plain ? ' cards--plain' : ''), accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <ul class="cards__grid">');
     items.forEach(function (o) {
       var i = o.i, n = o.n;
@@ -2116,7 +2132,7 @@
       var inner = img +
         (cMeta ? '<span class="card__meta"' + T(pre, 'items.' + n + '.meta') + '>' + rich(cMeta) + '</span>' : '') +
         (cTitle ? '<span class="card__title"' + T(pre, 'items.' + n + '.title') + '>' + rich(cTitle) + '</span>' : '') +
-        (cText ? '<span class="card__text"' + T(pre, 'items.' + n + '.text') + '>' + rich(cText) + '</span>' : '') +
+        (cText ? '<span class="card__text"' + T(pre, 'items.' + n + '.text') + '>' + prose(cText) + '</span>' : '') +
         more;
       out.push('      <li>' + (href
         ? '<a class="card" href="' + esc(href) + '">' + inner + '</a>'
@@ -2132,8 +2148,8 @@
     if (!items.length) return '';
     var out = [secOpen(s, 'numbered-sec', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
-    if (s.note) out.push('    <p class="nlist__note"' + T(pre, 'note') + '>' + rich(s.note) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
+    if (s.note) out.push('    <p class="nlist__note"' + T(pre, 'note') + '>' + prose(s.note) + '</p>');
     out.push('    <ol class="nlist">');
     items.forEach(function (o) {
       var n = o.n + 1;
@@ -2143,7 +2159,7 @@
         '<span class="nlist__n" aria-hidden="true">' + (n < 10 ? '0' + n : String(n)) + '</span>' +
         '<span class="nlist__body">' + photo +
         '<span class="nlist__head"' + T(pre, 'items.' + o.n + '.title') + '>' + rich(o.i.title) + '</span>' +
-        (o.i.text ? '<span class="nlist__text"' + T(pre, 'items.' + o.n + '.text') + '>' + rich(o.i.text) + '</span>' : '') +
+        (o.i.text ? '<span class="nlist__text"' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</span>' : '') +
         '</span></li>');
     });
     out.push('    </ol>', '  </div>', '</section>');
@@ -2163,13 +2179,13 @@
       if (!PREVIEW) return '';
       var empty = [secOpen(s, 'banner banner--empty', accent), '  <div class="wrap">'];
       if (oneLine(s.heading || '')) empty.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-      if (oneLine(s.intro || '')) empty.push('    <p class="banner__intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+      if (oneLine(s.intro || '')) empty.push('    <p class="banner__intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
       empty.push('  </div>', '</section>');
       return empty.join('\n');
     }
     var out = [secOpen(s, 'banner', accent), '  <div class="wrap">'];
     if (oneLine(s.heading || '')) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (oneLine(s.intro || '')) out.push('    <p class="banner__intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (oneLine(s.intro || '')) out.push('    <p class="banner__intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    ' + img);
     out.push('  </div>', '</section>');
     return out.join('\n');
@@ -2189,7 +2205,7 @@
       if (!PREVIEW) return '';
       var empty = [secOpen(s, 'video video--empty', accent), '  <div class="wrap">'];
       if (oneLine(s.heading || '')) empty.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-      if (oneLine(s.intro || '')) empty.push('    <p class="video__intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+      if (oneLine(s.intro || '')) empty.push('    <p class="video__intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
       empty.push('    <p class="video__slot">Paste a YouTube link in the panel and the player appears here.</p>');
       empty.push('  </div>', '</section>');
       return empty.join('\n');
@@ -2200,7 +2216,7 @@
       ' data-ytthumb="' + id + '" loading="lazy" decoding="async">');
     var out = [secOpen(s, 'video video--' + shape, accent), '  <div class="wrap">'];
     if (oneLine(s.heading || '')) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (oneLine(s.intro || '')) out.push('    <p class="video__intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (oneLine(s.intro || '')) out.push('    <p class="video__intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <a class="vcard__hit video__hit" href="' + esc(watch) + '" data-video="' + esc(link) + '" data-shape="' + shape + '" target="_blank" rel="noopener">');
     out.push('      <span class="vcard__thumb video__thumb">' + poster +
       '<span class="vcard__scrim"></span>' +
@@ -2218,7 +2234,7 @@
     if (!items.length && !intro) return '';
     var out = [secOpen(s, 'stake', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="stake__intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="stake__intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     if (items.length) {
       out.push('    <ul class="stake__cards' + (s.showNumbers === true ? ' stake__cards--num' : '') + '">');
       items.forEach(function (o, k) {
@@ -2229,7 +2245,7 @@
            3") and it cannot be selected, so a copied card carries no number. */
         var num = (s.showNumbers === true) ? '<span class="stake__n" aria-hidden="true">' + (k + 1) + '</span>' : '';
         var words = (o.i.title ? '<h3 class="stake__head"' + T(pre, 'items.' + o.n + '.title') + '>' + esc(o.i.title) + '</h3>' : '') +
-          (o.i.text ? '<p class="stake__text"' + T(pre, 'items.' + o.n + '.text') + '>' + rich(o.i.text) + '</p>' : '');
+          (o.i.text ? '<p class="stake__text"' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</p>' : '');
         out.push('      <li class="stake__card">' +
           (img || '') +
           (words ? '<div class="stake__body">' + words + '</div>' : '') +
@@ -2269,7 +2285,7 @@
     var href = liveHref(s.buttonUrl);
     var out = [secOpen(s, 'cta', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.text) out.push('    <p' + T(pre, 'text') + '>' + rich(s.text) + '</p>');
+    if (s.text) out.push('    <p' + T(pre, 'text') + '>' + prose(s.text) + '</p>');
     /* a button with no link is not published, so its words do not print either */
     if (s.buttonLabel && href) {
       out.push('    <a class="btn"' + buttonAttr(s, 'primary', pre, 'buttonLabel') + ' href="' + esc(href) + '">' + iconSvg(buttonIconOf(s.buttonIcon)) + '<span' + T(pre, 'buttonLabel') + '>' + esc(s.buttonLabel) + '</span></a>');
@@ -2424,7 +2440,7 @@
     var open = secOpen(s, 'dp-sec', accent).replace(/>$/, dpAttrs(line) + '>');
     var out = [open, '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <div class="dp">');
     var dpLabel = line
       ? 'A square picture made from the campaign photo, with the words "' + line + '" around its edge.'
@@ -2442,7 +2458,7 @@
       '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>' +
       '<span class="action__btn__label"' + T(pre, 'buttonLabel') + dpTypeAttr(buttonType) + '>' + esc(buttonLabel) + '</span></button>');
     var noteText = (s.note === undefined || s.note === null) ? DP_NOTE : String(s.note);
-    if (noteText.trim()) out.push('        <p class="dp__hint"' + T(pre, 'note') + '>' + rich(noteText) + '</p>');
+    if (noteText.trim()) out.push('        <p class="dp__hint"' + T(pre, 'note') + '>' + prose(noteText) + '</p>');
     out.push('        <p class="dp__note" role="status" data-dp-note></p>');
     out.push('      </div>', '    </div>');
     /* The second DP, for the people who will not type a name. It is the same block with no name box
@@ -2506,8 +2522,8 @@
     if (s.style === 'table') {
       var t = [secOpen(s, 'sources sources--table', accent), '  <div class="wrap">'];
       if (s.heading) t.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-      if (s.intro) t.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
-      if (s.note) t.push('    <p class="sources__note"' + T(pre, 'note') + '>' + rich(s.note) + '</p>');
+      if (s.intro) t.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
+      if (s.note) t.push('    <p class="sources__note"' + T(pre, 'note') + '>' + prose(s.note) + '</p>');
       if (items.length) {
         t.push('    <table class="src-table">', '      <thead><tr><th scope="col">Source</th><th scope="col">Date</th><th scope="col">Title</th><th scope="col">Link</th></tr></thead>', '      <tbody>');
         items.forEach(function (o) {
@@ -2527,8 +2543,8 @@
     /* the preview opens the block: a collapsed one hides the note from the editing surface */
     var out = [secOpen(s, 'sources', accent), '  <div class="wrap">', '    <details' + (inline ? ' open data-ce-open="1"' : '') + '>',
       '      <summary><span' + T(pre, 'heading') + '>' + esc(s.heading || 'Sources and further reading') + '</span></summary>'];
-    if (s.intro) out.push('      <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
-    if (s.note) out.push('      <p class="sources__note"' + T(pre, 'note') + '>' + rich(s.note) + '</p>');
+    if (s.intro) out.push('      <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
+    if (s.note) out.push('      <p class="sources__note"' + T(pre, 'note') + '>' + prose(s.note) + '</p>');
     if (items.length) {
       out.push('      <ol>');
       items.forEach(function (o) {
@@ -2612,7 +2628,7 @@
     if (!posts.length && !PREVIEW) return '';
     var out = [secOpen(s, 'ig', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
-    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     if (!posts.length) {
       out.push('    <p class="ig__empty">Paste an Instagram post link in this block\u2019s panel and the post itself appears here.</p>');
       out.push('  </div>', '</section>');
@@ -2783,6 +2799,7 @@ html:not(.no-js) .stages--row .wrap{display:block}
   --head-gap:clamp(1.9rem,3.4vw,2.7rem);
   --gap-sub:clamp(.9rem,1.7vw,1.15rem);      /* heading to a small line: 18 desktop, 14 phone */
   --gap-para:clamp(1.125rem,2.2vw,1.5rem);  /* heading straight into a paragraph: 24 desktop, 18 phone */
+  --gap-prose:clamp(.95rem,1.75vw,1.25rem);  /* one paragraph to the next: 20 desktop, 15 phone */
   --section-space:var(--space-large);
   --step--1:clamp(.78rem,.9vw,.84rem);
   --step-0:clamp(1rem,1.15vw,1.0625rem);
@@ -2881,6 +2898,11 @@ section[data-space="large"]{--section-space:var(--space-large)}
 /* a section that paints its own band reads cramped at plain rhythm, so the edge buys it extra room top and bottom */
 section[data-tone="paper"],section[data-tone="accent"],section.cta{padding-block:calc(var(--section-space) + var(--space-bg-extra))}
 .section-title{font-size:var(--step-3);max-width:24ch}
+/* a paragraph inside one prose field: the pieces of a field with breaks in it are blocks, and the
+   gap between them is smaller than the space under a heading, so a paragraph never reads as a new
+   section, and it is the same however many breaks were typed */
+.para{display:block}
+.para+.para{margin-top:var(--gap-prose)}
 .section-intro{margin-top:var(--gap-para);color:var(--ink);max-width:52ch}
 /* the first thing after the heading block gets real room, from one value, so every
    section breathes the same way instead of each one carrying its own number */
