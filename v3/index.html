@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign page editor</title>
+<meta name="description" content="Build a campaign page in your browser, watch it live, and download it as a website you can host anywhere.">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#editor">Skip to the editor</a>
+
+<header class="topbar">
+  <div class="topbar__brand">
+    <img class="topbar__mark" src="editor-mark.png" width="26" height="26" alt="" decoding="async">
+    <span class="topbar__name">Campaign page editor</span>
+  </div>
+  <div class="topbar__actions">
+    <div class="hist" role="group" aria-label="Undo and redo">
+      <button type="button" class="icon icon--hist" id="btn-undo" aria-label="Undo" title="Nothing to undo yet" disabled>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h9a5 5 0 0 1 0 10H8"/><path d="M8 5 4 9l4 4"/></svg>
+      </button>
+      <button type="button" class="icon icon--hist" id="btn-redo" aria-label="Redo" title="Nothing to redo" disabled>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 9h-9a5 5 0 0 0 0 10h5"/><path d="M16 5l4 4-4 4"/></svg>
+      </button>
+    </div>
+    <span id="status" class="status" role="status" aria-live="polite">Ready</span>
+    <button type="button" class="btn btn--ghost" id="btn-load" data-action="load" title="Open a project file, an exported zip, or a page's HTML. You can also drop any of them on this button or on the preview.">Load project</button>
+    <input type="file" id="file-project" accept=".zip,application/zip,.html,text/html,.json,application/json" class="vh-input" aria-hidden="true" tabindex="-1">
+    <button type="button" class="btn btn--ghost" id="btn-save-project" title="Save the whole project as one file you can keep. Load project brings it back, hidden sections included.">Save project</button>
+    <button type="button" class="btn btn--ghost" id="btn-preview-tab" title="Open the page on its own in a new tab, with none of the editor in it">Preview</button>
+    <button type="button" class="btn btn--primary" id="btn-export">Download site</button>
+    <details class="menu only-phone" id="more-menu">
+      <summary class="btn btn--ghost">More</summary>
+      <div class="menu__panel">
+        <button type="button" class="menu__item" data-action="load">Load project</button>
+        <button type="button" class="menu__item" data-action="save-project">Save project</button>
+        <button type="button" class="menu__item" data-action="preview">Preview in a new tab</button>
+        <button type="button" class="menu__item menu__item--danger" data-action="clear">Start a new campaign</button>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="panel panel--form" id="editor" aria-label="Campaign editor" tabindex="-1">
+    <form id="form" novalidate>
+      <div class="field language-edit" id="language-edit-top" hidden><label class="field__label" for="lang-edit">Editing language</label><select class="input" id="lang-edit"></select></div>
+      <details class="settings" id="settings">
+        <summary class="settings__toggle"><svg class="settings__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.4v1.7M8 12.9v1.7M1.4 8h1.7M12.9 8h1.7M3.3 3.3l1.2 1.2M11.5 11.5l1.2 1.2M12.7 3.3l-1.2 1.2M4.5 11.5l-1.2 1.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Settings<span class="settings__hint">Colour, fonts, languages, sharing, search</span></summary>
+        <div class="settings__body">
+      <div class="group">
+        <h2 class="group__title">The campaign</h2>
+        <div class="field">
+          <label class="field__label" for="c-name">Campaign name</label>
+          <input class="input" type="text" id="c-name" data-camp="name" autocomplete="off">
+          <p class="field__hint">Shown in the page header and the browser tab.</p>
+        </div>
+        <div class="field">
+          <span class="field__label">Colour</span>
+          <div class="themes" id="themes"></div>
+          <p class="field__hint">One colour for buttons, numbers and links.</p>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="field__label" for="c-heading-font">Heading font</label>
+            <select class="input" id="c-heading-font" data-camp="headingFont"></select>
+            <p class="field__hint">The serif.</p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="c-body-font">Body font</label>
+            <select class="input" id="c-body-font" data-camp="bodyFont"></select>
+            <p class="field__hint">The body text.</p>
+          </div>
+        </div>
+        <p class="field__hint">Fonts are copied into the download, so the page never asks Google for anything.</p>
+      </div>
+
+      <div class="group">
+        <div class="group__head">
+          <h2 class="group__title">Languages</h2>
+          <p class="group__hint">Add a second language to show a language selector in the header. Its text follows the default until you edit it.</p>
+          <p class="group__hint">To translate: add the language, switch to it in the language box at the top of the panel, then click any text in the preview and type over it.</p>
+        </div>
+        <div class="langs" id="langs"></div>
+      </div>
+
+      <div class="group">
+        <div class="group__head">
+          <h2 class="group__title">Pictures</h2>
+          <p class="group__hint">One setting for every photo on the page.</p>
+        </div>
+        <div class="field field--inline">
+          <label class="field__label" for="c-photo-radius">Photo corners</label>
+          <div class="inline-num">
+            <input class="input input--sm" type="number" id="c-photo-radius" data-camp="photoRadius" min="0" max="60" step="1" placeholder="6" inputmode="numeric">
+            <span class="inline-num__unit">px</span>
+          </div>
+          <p class="field__hint">Rounded corners on every photo: hero, slider, cards, everywhere. 0 is square.</p>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group__head">
+          <h2 class="group__title">Title, icon and sharing</h2>
+          <p class="group__hint">What the tab and a shared link show.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="c-description">Description for search and sharing</label>
+          <textarea class="textarea" id="c-description" rows="2" maxlength="200" data-camp="description"></textarea>
+          <p class="field__hint">This is the line a search engine shows under the title, and the description under a shared link. About 150 characters; falls back to the opening paragraph.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="c-url">Where the page will live</label>
+          <input class="input" type="text" id="c-url" data-camp="url" autocomplete="off" placeholder="https://example.org/">
+          <p class="field__hint">Optional. A link preview needs the full address to show the image, so add it once you know it.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" id="camp-favicon-label">Icon in the browser tab</label>
+          <div class="image-field image-field--host" id="camp-favicon"></div>
+          <p class="field__hint">The small picture in the browser tab; the narrow box beside it shows it at 32px. The ThereIsNoEarthB logo is used if you leave this empty. The 32px, 180px and 512px versions are made for you.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" id="camp-share-label">Photo when the link is shared</label>
+          <div class="image-field image-field--host" id="camp-share"></div>
+          <p class="field__hint">The picture that shows when the page link is shared. An uploaded picture is cropped to 1200 × 630. A link is used exactly as it is. The hero picture is used when this is empty.</p>
+        </div>
+        <div class="field">
+          <label class="field__label">Social profiles in the footer</label>
+          <p class="field__hint">The movement’s own profiles, already filled in. One link each for the whole campaign: the row appears in the footer of every page, and a row cleared out takes that icon off the row. Links open in a new tab and take the brand colour.</p>
+          <div class="social-fields">
+            <div class="social-field"><span class="social-field__name">Instagram</span><input class="input" type="url" id="c-social-instagram" data-social="instagram" placeholder="https://www.instagram.com/…" spellcheck="false" autocomplete="off"></div>
+            <div class="social-field"><span class="social-field__name">Facebook</span><input class="input" type="url" id="c-social-facebook" data-social="facebook" placeholder="https://www.facebook.com/…" spellcheck="false" autocomplete="off"></div>
+            <div class="social-field"><span class="social-field__name">X</span><input class="input" type="url" id="c-social-x" data-social="x" placeholder="https://x.com/…" spellcheck="false" autocomplete="off"></div>
+            <div class="social-field"><span class="social-field__name">YouTube</span><input class="input" type="url" id="c-social-youtube" data-social="youtube" placeholder="https://www.youtube.com/…" spellcheck="false" autocomplete="off"></div>
+            <div class="social-field"><span class="social-field__name">LinkedIn</span><input class="input" type="url" id="c-social-linkedin" data-social="linkedin" placeholder="https://www.linkedin.com/…" spellcheck="false" autocomplete="off"></div>
+          </div>
+          <div class="social-fields social-fields--extra" id="social-extra"></div>
+          <button type="button" class="btn btn--ghost" id="social-add" data-act="social-add" style="margin-top:.6rem">Add link</button>
+        </div>
+        <div class="field">
+          <label class="field__label" for="c-button-style">Campaign button style</label>
+          <select class="input" id="c-button-style" data-camp="buttonStyle">
+            <option value="">Design defaults</option><option value="filled">Filled</option><option value="outline">Outline</option>
+          </select>
+          <p class="field__hint">Buttons use this style unless their section or the button itself has another choice.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="c-footer-text">Footer text</label>
+          <input class="input" id="c-footer-text" type="text" data-camp="footerText">
+          <p class="field__hint">The words after the fixed ThereIsNoEarthB credit. Leave blank to show only the credit.</p>
+        </div>
+      </div>
+
+        <div class="group group--danger">
+          <div class="group__head">
+            <h2 class="group__title">Start again</h2>
+            <p class="group__hint">This is the only control here that deletes work.</p>
+          </div>
+          <div class="danger">
+            <button type="button" class="btn btn--quiet" id="btn-restore" hidden>Bring back the campaign before this one</button>
+            <button type="button" class="btn btn--danger" id="btn-clear" data-action="clear">Start a new campaign</button>
+            <div class="danger__confirm" id="clear-confirm" hidden>
+              <p class="danger__text">This replaces the campaign you are working on with a blank one. Every section, every word and every picture goes. It cannot be undone.</p>
+              <div class="danger__acts">
+                <button type="button" class="btn btn--danger" id="btn-clear-yes" data-action="clear-yes">Delete and start again</button>
+                <button type="button" class="btn btn--quiet" id="btn-clear-no" data-action="clear-no">Keep my campaign</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        </div>
+      </details>
+
+      <div class="group">
+        <div class="group__head">
+          <h2 class="group__title">Page sections</h2>
+          <p class="group__hint">Drag a section by its handle, here or in the preview. The arrows do the same from the keyboard.</p>
+        </div>
+        <ol class="sections" id="sections"></ol>
+        <div class="library">
+          <div class="library__head">
+            <p class="palette__label" id="palette-label">Section library</p>
+            <p class="library__hint">Click one to add it at the end, or drag it into the page where you want it.</p>
+          </div>
+          <div class="library__grid" id="palette" role="group" aria-labelledby="palette-label"></div>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel panel--preview" aria-label="Live preview">
+    <div class="preview-bar">
+      <span class="preview-bar__label">Preview</span>
+      <p class="preview-bar__hint">Click any text to type in it. Drag the handle to move a section.</p>
+      <div class="seg" role="group" aria-label="Preview width">
+        <button type="button" class="seg__btn" data-preview-width="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" class="seg__btn" data-preview-width="tablet" aria-pressed="false">Tablet</button>
+        <button type="button" class="seg__btn" data-preview-width="phone" aria-pressed="false">Phone</button>
+      </div>
+    </div>
+    <div class="preview-stage" id="preview-stage">
+      <iframe id="preview" src="preview.html" title="Preview of the campaign page" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe>
+    </div>
+  </section>
+</main>
+
+<nav class="phone-switch only-phone" aria-label="Editor view">
+  <button type="button" class="phone-switch__btn is-on" data-view="edit" aria-pressed="true">Edit</button>
+  <button type="button" class="phone-switch__btn" data-view="preview" aria-pressed="false">Preview</button>
+</nav>
+
+<div class="loadmodal" id="load-modal" hidden>
+  <div class="loadmodal__veil" data-load-close></div>
+  <div class="loadmodal__box" role="dialog" aria-modal="true" aria-labelledby="load-modal-title">
+    <h2 class="loadmodal__title" id="load-modal-title">Load project</h2>
+    <p class="loadmodal__hint">Open a campaign you downloaded, or read a page's HTML file into blocks. The editor reads what it can into editable blocks and keeps the rest as a raw HTML block, so nothing has to be retyped. Scripts never come across.</p>
+    <div class="loadmodal__base">
+      <label class="field__label" for="load-base">The page&rsquo;s address, if it has one</label>
+      <input class="input" type="text" id="load-base" placeholder="https://example.org/campaign/" spellcheck="false" autocomplete="off">
+      <p class="field__hint">Only needed when the page&rsquo;s pictures use relative paths, like <code>pictures/a.jpg</code>. Filled in from the page itself when it names its own address.</p>
+    </div>
+    <button type="button" class="btn btn--ghost loadmodal__choose" id="load-choose">Choose a file</button>
+    <p class="loadmodal__kinds">A project file, an exported zip, or an .html page.</p>
+    <div class="loadmodal__choice" id="load-choice" hidden>
+      <p class="loadmodal__question" id="load-question"></p>
+      <div class="loadmodal__acts">
+        <button type="button" class="btn" id="load-replace">Replace the campaign</button>
+        <button type="button" class="btn btn--ghost" id="load-add">Add to the campaign</button>
+      </div>
+    </div>
+    <div class="loadmodal__acts">
+      <button type="button" class="btn btn--quiet" id="load-close" data-load-close>Close</button>
+    </div>
+    <p class="field__hint" id="load-note">Nothing read yet.</p>
+  </div>
+</div>
+
+<div id="upload-note" class="upload-note" role="status" aria-live="polite" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="zip.js"></script>
+<script src="demo-photo.js"></script>
+<script src="fonts.js"></script>
+<script src="site.js"></script>
+<script src="favicon-defaults.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

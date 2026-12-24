@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f7f3ec; color: #211d18; }
+  .pv-wait { display: grid; place-items: center; height: 100%; margin: 0; padding: 2rem; text-align: center;
+             font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #6b6357; }
+</style>
+</head>
+<body>
+<p class="pv-wait">Loading the preview…</p>
+<script>
+(function () {
+  /* The preview has to live at an address of its own. A page handed to the browser as a blob: address,
+     or written straight into a frame with no address, has no address to give a video player, and the
+     player refuses to start in one. This page is that address: the editor writes the campaign page into
+     it, so the address stays real and what plays here is the page that will be published. */
+  var got = false;
+
+  /* every edit writes the page in again, so this runs more than once: the address stays the same and
+     the document is replaced in place */
+  function take(html) {
+    if (!html) return;
+    got = true;
+    document.open();
+    document.write(html);
+    document.close();
+  }
+
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin) return;
+    if (e.data && e.data.pvHtml) take(e.data.pvHtml);
+  });
+
+  function ask() {
+    try {
+      var host = window.opener || window.parent;
+      if (host && host !== window) host.postMessage({ pvAsk: true }, location.origin);
+    } catch (err) { /* nothing to ask */ }
+  }
+
+  ask();
+  window.addEventListener('load', ask);
+  setTimeout(function () {
+    if (got) return;
+    var p = document.querySelector('.pv-wait');
+    if (p) p.textContent = 'Open the preview from the editor to see the page.';
+  }, 5000);
+})();
+</script>
+</body>
+</html>
