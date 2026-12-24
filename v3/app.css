@@ -55,9 +55,6 @@ input,textarea,select{font:inherit;color:inherit}
 .topbar__brand{display:flex;align-items:center;gap:.6rem;min-width:0}
 .topbar__mark{width:20px;height:20px;color:var(--accent);flex:none}
 /* which build this is, in the bar, small enough to ignore until it is needed */
-.build-stamp{margin-left:.6rem;font-size:.68rem;letter-spacing:.04em;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-@media (max-width:700px){.build-stamp{display:none}}
-.menu__note{margin:.35rem .8rem .5rem;font-size:.7rem;letter-spacing:.04em;color:var(--muted);font-variant-numeric:tabular-nums}
 .topbar__name{
   font-family:var(--serif);font-size:1.08rem;letter-spacing:-.01em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
@@ -353,8 +350,10 @@ select.input{padding-right:2.15rem}
   .btn{padding-inline:.6rem}
 }
 @media (max-width:520px){
-  .topbar__name{display:none}
-  .topbar__actions{gap:.3rem}
+  .topbar{flex-wrap:wrap}
+  .topbar__brand{flex:1 1 100%}
+  .topbar__name{display:inline;font-size:.95rem}
+  .topbar__actions{flex:1 1 100%;gap:.3rem}
   .btn--primary{padding-inline:.7rem}
 }
 

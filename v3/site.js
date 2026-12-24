@@ -25,6 +25,7 @@
     stages: 'Stage by stage',
     compare: 'Before and after',
     voices: 'Voices and video',
+    instagram: 'Instagram posts',
     actions: 'Actions',
     share: 'Share',
     dp: 'DP Maker',
@@ -43,7 +44,7 @@
      never as the label itself, so the one name stays the name. */
   /* a block's second name, when one is worth showing. He asked for the hero's to go, so it is empty. */
   var SECTION_ALIAS = {};
-  var SECTION_ORDER = ['hero', 'figures', 'banner', 'video', 'stake', 'timeline', 'code', 'stages', 'compare', 'toggle', 'voices', 'cards', 'numbered', 'actions', 'stepper', 'share', 'dp', 'cta', 'sources', 'footer'];
+  var SECTION_ORDER = ['hero', 'figures', 'banner', 'video', 'stake', 'timeline', 'code', 'stages', 'compare', 'toggle', 'voices', 'instagram', 'cards', 'numbered', 'actions', 'stepper', 'share', 'dp', 'cta', 'sources', 'footer'];
 
   /* A block that is no longer offered as a new choice but must keep working on the page and in the
      panel for any campaign that already has one. "Before and after" with the divider is the one
@@ -552,7 +553,10 @@
     else if (own) style += '--accent:' + own + ';--on-accent:' + onAccentFor(own) + ';';
     /* a background picked for this section alone. The text colour is chosen from the background so
        it stays readable, and the accent is nudged to the readable end if it would disappear on it. */
-    var bg = /^#[0-9a-f]{6}$/i.test(String(s.bg || '')) ? s.bg : '';
+    /* "campaign" means the campaign colour itself, so a section can wear the brand colour and keep
+       following it when that colour is changed. A hex is a colour picked for this section alone. */
+    var bgRaw = String(s.bg || '');
+    var bg = /^#[0-9a-f]{6}$/i.test(bgRaw) ? bgRaw : (bgRaw === 'campaign' ? (own || accent || ACCENTS[0]) : '');
     var onBg = '';
     if (bg) {
       onBg = contrastRatio(bg, '#ffffff') >= 4.5 ? '#ffffff' : '#1a1613';
@@ -605,136 +609,87 @@
   var PREVIEW = false;
 
 
-  /* ---------------- default example campaign ---------------- */
+  /* ---------------- the campaign the editor opens with ----------------
+     A placeholder campaign: every word, number and picture in it is something to replace, and
+     nothing in it names a real place, person, date or campaign. The pictures are the plain
+     placeholder slots from demo-photo.js, not photographs. */
 
   function defaultState() {
     var demo = (typeof window !== 'undefined' && window.CAMPAIGN_DEMO) || {};
+    var slot = demo.before || '';
+    var slot2 = demo.after || slot;
     return {
       version: 2,
-      campaign: { name: 'Northfield Orchard', accent: '#2e4a79', headingFont: 'fraunces', bodyFont: 'inter', photoRadius: 6 },
-      languages: ['English', 'Hindi'],
+      campaign: {
+        name: 'Your campaign title',
+        accent: '#2e4a79',
+        headingFont: 'fraunces',
+        bodyFont: 'inter',
+        photoRadius: 6,
+        description: 'Your campaign description',
+        creditLine: 'By [organisation] for [your campaign name]'
+      },
+      languages: ['English'],
       sections: [
         {
           type: 'hero',
-          headline: 'Keep the orchard',
-          standfirst: 'The town\u2019s last working orchard is up for sale. This is an example campaign, built to show every section this editor can make: the place, the people and the numbers are invented.',
-          image: demo.before || '',
-          alt: 'Rows of trees on a farm, seen from a low hill',
-          tone: 'ink',
-          radius: '0',
-          tr: { headline: { Hindi: '\u092c\u0917\u0940\u091a\u093e \u092c\u091a\u093e\u0913' } }
-        },
-        {
-          type: 'figures',
-          heading: 'The example in numbers',
-          tone: 'ink',
-          radius: '0',
-          items: [
-            { value: '40 acres', label: 'of orchard inside the town plan' },
-            { value: '600', label: 'trees planted before 1975' },
-            { value: '1,200', label: 'names on the petition' },
-            { value: '6 weeks', label: 'until the planning meeting' }
-          ]
-        },
-        {
-          type: 'problem',
-          heading: 'How it got here',
-          body: 'The orchard has been worked by the same family since the 1950s. The land is now in the town plan for housing, and the trees would come down before anything is built. This paragraph shows where a real campaign puts its argument.',
-          tone: 'ink',
-          radius: '0',
-          items: [
-            { when: 'March', title: 'The sale is announced', text: 'The orchard is listed, with an application for planning permission.' },
-            { when: 'April', title: 'The town objects', text: 'Objections are filed and a petition opens at the market.' },
-            { when: 'Now', title: 'Six weeks to the meeting', text: 'The planning committee meets, and that meeting decides.' }
-          ]
-        },
-        {
-          type: 'stages',
-          heading: 'The orchard year',
-          intro: 'Four seasons, four things that would go with the trees.',
-          tone: 'ink',
-          radius: '0',
-          items: [
-            { label: 'Blossom', title: 'Blossom', text: 'The orchard is at its busiest in April, when the trees flower and the bees are brought in.', image: '' },
-            { label: 'Fruit', title: 'Fruit', text: 'Picking runs from late summer into October, mostly by hand, mostly by people who live nearby.', image: '' },
-            { label: 'Harvest', title: 'Harvest', text: 'Apples are graded in the shed at the top of the field and sold from the gate.', image: '' },
-            { label: 'Press', title: 'The press', text: 'The cider press runs in November. It is the only one left in the county.', image: '' }
-          ]
-        },
-        {
-          type: 'compare',
-          heading: 'Before and after',
-          intro: 'Drag the divider. Both pictures are stock photographs standing in for the real ones.',
-          beforeImage: demo.before || '',
-          beforeLabel: 'The orchard now',
-          afterImage: demo.after || '',
-          afterLabel: 'What the plans show',
+          headline: 'Your campaign hero',
+          standfirst: 'Your campaign description',
+          image: slot,
+          alt: 'Your campaign photo',
+          buttonLabel: 'Sign the petition',
+          buttonUrl: 'https://example.com/',
+          button2Label: 'Read the sources',
+          button2Url: 'https://example.com/',
           tone: 'ink',
           radius: '0'
         },
         {
-          type: 'voices',
-          heading: 'In their words',
-          intro: 'Four sample cards: two wide with a video, one tall reel, one quote with no video at all.',
-          tone: 'paper',
-          radius: '8',
-          tr: { heading: { Hindi: '\u0909\u0928\u0915\u0947 \u0936\u092c\u094d\u0926\u094b\u0902 \u092e\u0947\u0902' } },
+          type: 'figures',
+          heading: '',
+          layout: 'row',
+          tone: 'ink',
+          radius: '0',
           items: [
-            {
-              name: 'Meera Rao',
-              quote: 'I learned to pick here. If the trees go, the village loses the one place everybody knows.',
-              lang: 'English',
-              shape: 'wide',
-              photo: demo.before || '',
-              video: ''
-            },
-            {
-              name: 'Arun Prasad',
-              quote: 'The press runs for three weeks a year and half the town turns up for it.',
-              lang: 'English',
-              shape: 'wide',
-              photo: demo.after || '',
-              video: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'
-            },
-            {
-              name: 'Nadia Fenn',
-              quote: 'The shed at the top of the field is where everybody meets on a Saturday.',
-              lang: 'English',
-              shape: 'tall',
-              photo: demo.before || '',
-              video: ''
-            },
-            {
-              name: 'Kavita Sharma',
-              quote: '\u092f\u0939 \u092c\u0917\u0940\u091a\u093e \u0939\u092e\u093e\u0930\u0947 \u0917\u093e\u0901\u0935 \u0915\u0940 \u092a\u0939\u091a\u093e\u0928 \u0939\u0948\u0964',
-              lang: 'Hindi',
-              shape: 'wide',
-              photo: demo.after || '',
-              video: ''
-            }
+            { value: '00', label: 'Your first figure' },
+            { value: '00', label: 'Your second figure' },
+            { value: '00', label: 'Your third figure' },
+            { value: '00', label: 'Your fourth figure' }
           ]
         },
         {
-          type: 'cards',
+          type: 'timeline',
+          heading: 'The problem',
+          intro: 'Two or three sentences on what is happening, why it matters, and who it affects.',
+          tone: 'ink',
+          radius: '0',
+          items: [
+            { when: 'First', title: 'What happened first', text: 'One sentence on what happened.' },
+            { when: 'Then', title: 'What happened next', text: 'One sentence on what came after.' },
+            { when: 'Now', title: 'Where it stands', text: 'One sentence on where things stand today.' }
+          ]
+        },
+        {
+          type: 'actions',
           heading: 'What you can do',
           intro: 'Three things that take less than five minutes.',
           tone: 'ink',
-          radius: '4',
+          radius: '0',
           items: [
-            { title: 'Write to the committee', text: 'One email to the planning committee before the meeting.', url: 'https://example.com/', linkLabel: 'Example link', image: '' },
-            { title: 'Sign the petition', text: 'The petition closes on the day of the meeting.', url: 'https://example.com/', linkLabel: 'Example link', image: '' },
-            { title: 'Come to the meeting', text: 'The committee meets in the town hall at seven.', url: 'https://example.com/', linkLabel: 'Example link', image: '' }
+            { kind: 'tweet', icon: 'x', label: 'Post on X', title: 'Tweet about it', caption: 'One post, tagging the people who can act on it.', page: '', url: 'https://example.com/' },
+            { kind: 'mail', icon: 'mail', label: 'Send an email', title: 'Write an email', caption: 'One email to the person or office that decides.', page: '', url: 'https://example.com/' },
+            { kind: 'link', icon: 'link', label: 'Sign the petition', title: 'Sign a petition', caption: 'Add your name, then ask two people to add theirs.', page: '', url: 'https://example.com/' }
           ]
         },
         {
           type: 'cta',
-          heading: 'Write to the committee',
-          text: 'It takes one email. Say where you live and why the orchard matters to you.',
-          buttonLabel: 'Open the example link',
+          heading: 'Add your name',
+          text: 'One form, less than a minute. Add a line about why it matters to you.',
+          buttonLabel: 'Sign the petition',
           buttonUrl: 'https://example.com/',
           tone: 'paper',
-          radius: '0',
-          tr: { heading: { Hindi: '\u0938\u092e\u093f\u0924\u093f \u0915\u094b \u0932\u093f\u0916\u0947\u0902' } }
+          bg: 'campaign',
+          radius: '0'
         },
         {
           type: 'sources',
@@ -783,7 +738,7 @@
       case 'code':
         return { type: 'code', tone: 'ink', radius: '0', space: 'large', code: '<div class="my-block">\n  <h2>A heading of your own</h2>\n  <p>Your HTML goes here, and the style block below styles it.</p>\n</div>\n\n<style>\n  .my-block {\n    max-width: 34rem;\n    padding: 1.25rem 1.5rem;\n    border: 1px solid currentColor;\n  }\n  .my-block h2 { margin: 0 0 .5rem; }\n</style>' };
       case 'stages':
-        return { type: 'stages', tone: 'ink', radius: '0', layout: 'grid', heading: 'What goes, stage by stage', intro: 'A short line on how the pieces connect.', facts: '', source: '', items: [
+        return { type: 'stages', tone: 'ink', radius: '0', layout: 'row', heading: 'What goes, stage by stage', intro: 'A short line on how the pieces connect.', facts: '', source: '', items: [
           { label: 'Stage one', title: 'What it is', text: 'One sentence on this part.', image: '' },
           { label: 'Stage two', title: 'What it is', text: 'One sentence on this part.', image: '' },
           { label: 'Stage three', title: 'What it is', text: 'One sentence on this part.', image: '' }
@@ -811,6 +766,9 @@
         ] };
       case 'share':
         return { type: 'share', tone: 'ink', radius: '0', space: 'large', heading: 'Share this', intro: 'Send it to one person who should see it.', caption: '', channels: {} };
+      case 'instagram':
+        /* the list starts empty: a row is one post link, and there is no sample link worth drawing */
+        return { type: 'instagram', tone: 'ink', radius: '0', heading: 'From the campaign', intro: '', items: [] };
       case 'cards':
         return { type: 'cards', tone: 'ink', radius: '0', heading: 'What you can do', intro: '', items: [
           { title: 'First action', text: 'What it takes and why it helps.', url: '', linkLabel: 'Read more', image: '' },
@@ -1633,6 +1591,7 @@
 
   function stagesHtml(s, inline, imageMap, pre, accent) {
     if (s.layout === 'grid') return stagesGridHtml(s, inline, imageMap, pre, accent);
+    if (s.layout === 'row') return stagesRowHtml(s, inline, imageMap, pre, accent);
     if (s.layout === 'cards') return stagesCardsHtml(s, inline, imageMap, pre, accent);
     var items = rowsOf(s, function (i) { return oneLine(i.title) || oneLine(i.text) || i.image; });
     if (!items.length) return '';
@@ -1691,6 +1650,30 @@
       out.push('    <p class="stages__source"' + T(pre, 'source') + '>' +
         (srcHref ? '<a href="' + esc(srcHref) + '">' + rich(s.source) + '</a>' : rich(s.source)) + '</p>');
     }
+    out.push('  </div>', '</section>');
+    return out.join('\n');
+  }
+
+  /* the boxed row: one cell per stage across the page, the same treatment as the figures row,
+     with a hairline between the cells. On a narrow screen the cells become two, then one. */
+  function stagesRowHtml(s, inline, imageMap, pre, accent) {
+    var items = rowsOf(s, function (i) { return oneLine(i.title) || oneLine(i.text) || i.image; });
+    if (!items.length) return '';
+    var out = [secOpen(s, 'stages stages--row', accent), '  <div class="wrap">'];
+    if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    out.push('    <ol class="stages__cells">');
+    items.forEach(function (o, k) {
+      var img = imgSlot('stage-' + (o.n + 1), inline, imageMap, altOf(o.i, 'image'), 640, 400, 'stages__cell-img', false);
+      out.push('      <li class="stages__cell">' +
+        '<span class="stages__cell-n" aria-hidden="true">' + (k + 1) + '</span>' +
+        (o.i.title ? '<h3 class="stages__cell-title"' + T(pre, 'items.' + o.n + '.title') + '>' + esc(o.i.title) + '</h3>' : '') +
+        (o.i.text ? '<p class="stages__cell-text"' + T(pre, 'items.' + o.n + '.text') + '>' + rich(o.i.text) + '</p>' : '') +
+        (o.i.problem ? '<p class="scards__problem"><span class="scards__flag" aria-hidden="true">\u2691</span><span class="scards__ptext"' + T(pre, 'items.' + o.n + '.problem') + '>' + rich(o.i.problem) + '</span></p>' : '') +
+        (img ? '<div class="stages__cell-media">' + img + '</div>' : '') +
+        '</li>');
+    });
+    out.push('    </ol>');
     out.push('  </div>', '</section>');
     return out.join('\n');
   }
@@ -1904,7 +1887,11 @@
           (realLine(i.name) ? '<span class="vcard__name"' + T(pre, 'items.' + n + '.name') + '>' + esc(realLine(i.name)) + '</span>' : '') +
           (realLine(i.quote) ? '<span class="vcard__quote"' + T(pre, 'items.' + n + '.quote') + '>' + rich(realLine(i.quote)) + '</span>' : '') +
           '</span>';
-        out.push('        <li class="vcard vcard--' + shape + '" data-lang="' + esc(o.locale.id) + '">' + (src
+        /* a card with nothing in it yet has no height of its own in a masonry column, so the editor
+           preview gives it a marked box to see and drag. The published page never draws one: a card
+           with no words, no video and no picture is left out of the page altogether. */
+        var blank = PREVIEW && !media && !src && !realLine(i.name) && !realLine(i.quote) ? ' vcard--blank' : '';
+        out.push('        <li class="vcard vcard--' + shape + blank + '" data-lang="' + esc(o.locale.id) + '">' + (src
           ? '<a class="vcard__hit" href="' + esc(src) + '" data-video="' + esc(src) + '" data-shape="' + shape + '" target="_blank" rel="noopener">' + inner + '</a>'
           : '<div class="vcard__hit">' + inner + '</div>') + '</li>');
     });
@@ -2554,6 +2541,221 @@
     out.push('    </details>', '  </div>', '</section>');
     return out.join('\n');
   }
+
+  /* ---------------- Instagram posts ----------------
+     A row is one public post link, and it is drawn with Instagram's own embed: one blockquote per
+     post, and their script once for the page. Nothing here invents a card that imitates a post;
+     what a visitor sees is the post itself. The card around it is the page's, so it keeps its frame
+     and its plain link when a post is deleted, private or blocked, instead of the grid collapsing. */
+
+  var IG_FIRST = 6;   /* posts on the page before Load more is pressed */
+  var IG_STEP = 6;    /* posts each press of Load more adds */
+
+  /* The addresses a single post can live at. A profile, a story, a highlight or any other page is
+     not a post: it comes back null, and the panel says so instead of drawing an empty card. */
+  var IG_HOSTS = { 'instagram.com': 1, 'www.instagram.com': 1, 'm.instagram.com': 1, 'instagr.am': 1, 'www.instagr.am': 1 };
+
+  function igPost(raw) {
+    var s = String(raw == null ? '' : raw).trim();
+    if (!s) return null;
+    if (!/^https?:\/\//i.test(s)) s = 'https://' + s.replace(/^\/+/, '');
+    var m = /^https?:\/\/([^\/?#]+)([^?#]*)/i.exec(s);
+    if (!m) return null;
+    var host = m[1].toLowerCase().replace(/:\d+$/, '');
+    if (!Object.prototype.hasOwnProperty.call(IG_HOSTS, host)) return null;
+    var parts = m[2].split('/').filter(Boolean);
+    var kind = '', code = '';
+    for (var i = 0; i < parts.length; i++) {
+      var seg = parts[i].toLowerCase();
+      if (seg === 'p' || seg === 'reel' || seg === 'reels' || seg === 'tv') {
+        kind = seg === 'reels' ? 'reel' : seg;
+        code = parts[i + 1] || '';
+        break;
+      }
+    }
+    if (!code || !/^[A-Za-z0-9_-]{5,40}$/.test(code)) return null;
+    /* a reel keeps its reel address; a plain post and an older video both live at /p/ */
+    var type = kind === 'reel' ? 'reel' : 'p';
+    return { type: type, code: code, url: 'https://www.instagram.com/' + type + '/' + code + '/' };
+  }
+
+  /* the posts a block actually draws: a blank row, a profile link or anything else that is not a
+     post is left off the page. The panel is where a bad row is shown, not the page. */
+  function igPostsOf(s) {
+    var out = [];
+    ((s && s.items) || []).forEach(function (row) {
+      var p = igPost(row && row.url);
+      if (p) out.push(p);
+    });
+    return out;
+  }
+
+  /* one post: the card's frame, Instagram's own blockquote, and the plain link under it */
+  function igCardHtml(p) {
+    return '      <div class="ig-card">' +
+      '<div class="ig-card__frame">' +
+      '<blockquote class="instagram-media" data-instgrm-permalink="' + esc(p.url) + '" data-instgrm-version="14">' +
+      '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">View this post on Instagram</a>' +
+      '</blockquote>' +
+      '</div>' +
+      '<a class="ig-card__link" href="' + esc(p.url) + '" target="_blank" rel="noopener">View on Instagram</a>' +
+      '</div>';
+  }
+
+  function instagramHtml(s, pre, accent) {
+    var posts = igPostsOf(s);
+    /* a block with no post link yet is not published; the editor keeps it so there is somewhere to
+       paste the first link */
+    if (!posts.length && !PREVIEW) return '';
+    var out = [secOpen(s, 'ig', accent), '  <div class="wrap">'];
+    if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
+    if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + rich(s.intro) + '</p>');
+    if (!posts.length) {
+      out.push('    <p class="ig__empty">Paste an Instagram post link in this block\u2019s panel and the post itself appears here.</p>');
+      out.push('  </div>', '</section>');
+      return out.join('\n');
+    }
+    var first = posts.slice(0, IG_FIRST), rest = posts.slice(IG_FIRST);
+    out.push('    <div class="ig__grid" data-ig-grid>');
+    first.forEach(function (p) { out.push(igCardHtml(p)); });
+    out.push('    </div>');
+    /* The rest travel with the page but stay inert until Load more is pressed: a template's contents
+       are not in the document, so Instagram's script does not process a post nobody can see yet.
+       Every post is in the HTML either way, so the page carries all of them. */
+    if (rest.length) {
+      out.push('    <template data-ig-rest>' + rest.map(function (p) {
+        return igCardHtml(p).replace(/^ {6}/gm, '');
+      }).join('') + '</template>');
+      out.push('    <div class="ig__more">');
+      out.push('      <button type="button" class="ig__more-btn" data-ig-more data-step="' + IG_STEP + '">Load ' + Math.min(IG_STEP, rest.length) + ' more</button>');
+      out.push('    </div>');
+    }
+    out.push('  </div>', '</section>');
+    return out.join('\n');
+  }
+
+  /* the page needs Instagram's script only when a post is actually on it */
+  function needsInstagram(state) {
+    return ((state && state.sections) || []).some(function (s) {
+      return s && !s.hidden && s.type === 'instagram' && igPostsOf(s).length > 0;
+    });
+  }
+
+  /* The voices list lays out as a masonry, and its rules go on the page only when a voices block
+     is on it: a campaign without that block keeps exactly the stylesheet it had before. */
+  function needsVoices(state) {
+    return ((state && state.sections) || []).some(function (s) {
+      return s && !s.hidden && s.type === 'voices' && rowsOf(s, function (i) {
+        return oneLine(i.name) || oneLine(i.quote) || oneLine(i.video) || i.photo;
+      }).length > 0;
+    });
+  }
+
+  /* and the Load more script only when some block has more posts than fit at first */
+  function hasMoreInstagram(state) {
+    return ((state && state.sections) || []).some(function (s) {
+      return s && !s.hidden && s.type === 'instagram' && igPostsOf(s).length > IG_FIRST;
+    });
+  }
+
+  /* Load more: the next six out of the template, then Instagram's own renderer for the new ones.
+     If their script has not arrived yet it renders every blockquote when it loads, so a press made
+     in that first moment is not lost. */
+  function igScript() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ig-more]'), function (btn) {
+      var section = btn.closest('section');
+      var grid = section && section.querySelector('[data-ig-grid]');
+      var rest = section && section.querySelector('template[data-ig-rest]');
+      if (!grid || !rest || !rest.content) { btn.hidden = true; return; }
+      var step = Number(btn.getAttribute('data-step')) || 6;
+      function left() { return rest.content.children.length; }
+      function label() { btn.textContent = 'Load ' + Math.min(step, left()) + ' more'; }
+      btn.addEventListener('click', function () {
+        var cards = Array.prototype.slice.call(rest.content.children).slice(0, step);
+        cards.forEach(function (card) { rest.content.removeChild(card); grid.appendChild(card); });
+        if (left() <= 0) {
+          btn.hidden = true;
+          if (btn.parentNode) btn.parentNode.hidden = true;
+        } else {
+          label();
+        }
+        var ig = window.instgrm;
+        if (ig && ig.Embeds && ig.Embeds.process) { try { ig.Embeds.process(); } catch (err) { } }
+      });
+      if (left() <= 0) { btn.hidden = true; if (btn.parentNode) btn.parentNode.hidden = true; }
+      else label();
+    });
+  }
+
+  var IG_JS = '(' + igScript.toString() + ')();\n';
+
+  /* The block's own rules. They go on the page only when a post is on it, so a campaign without
+     this block keeps exactly the stylesheet it had before. */
+  var IG_CSS = `
+.ig__grid{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(1rem,2.4vw,1.6rem);margin-top:clamp(1.6rem,3vw,2.2rem)}
+@media (min-width:620px){.ig__grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:980px){.ig__grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ig-card{display:flex;flex-direction:column;gap:.6rem;min-width:0}
+/* the frame holds its height while the post loads, so the grid never collapses and then jumps.
+   The heights are the ones a real embed takes at each column count: a square post is about 1.6
+   times its width, so the frame reserves that and a taller or shorter post moves by very little */
+.ig-card__frame{display:flex;justify-content:center;align-items:center;min-height:34rem;background:var(--paper-2);border:1px solid var(--rule);border-radius:var(--radius,0);overflow:hidden}
+@media (min-width:620px){.ig-card__frame{min-height:29rem}}
+@media (min-width:980px){.ig-card__frame{min-height:34rem}}
+/* Instagram's own blockquote carries a 326px floor, which is wider than a third of the page: the
+   card's width wins here, so the post fits the column at every size instead of scrolling the page */
+.ig-card__frame blockquote.instagram-media{width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.ig-card__frame iframe.instagram-media{display:block;width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;border:0!important}
+.ig-card__frame a{display:block;padding:1rem 1.1rem;font-size:var(--step--1);color:var(--accent)}
+.ig-card__link{align-self:flex-start;font-family:var(--sans);font-size:var(--step--1);line-height:1.4;color:var(--muted)}
+.ig-card__link:hover,.ig-card__link:focus-visible{color:var(--ink)}
+.ig__more{display:flex;justify-content:center;margin-top:clamp(1.6rem,3vw,2.2rem)}
+.ig__more[hidden]{display:none}
+.ig__more-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:var(--btn-h);padding:.8rem 1.6rem;border:0;border-radius:2px;font-family:var(--sans);font-size:var(--step-0);font-weight:600;cursor:pointer;background:var(--accent);color:var(--on-accent,#fff)}
+.ig__more-btn:hover{filter:brightness(.92)}
+.ig__more-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ig__empty{margin-top:clamp(1.2rem,2.4vw,1.8rem);color:var(--muted);font-size:var(--step--1)}
+`;
+
+  /* The voices list is a masonry: a card starts where the column above it ends, instead of every
+     card in a row being stretched to the height of the tallest one. The browser does the layout
+     itself, so nothing is measured in script and no card is moved after it is drawn: a card that
+     is added, removed or dragged reflows like any other block, and a picture that arrives late
+     cannot change a column's height, because the picture's box already holds its shape. */
+  var VOICES_CSS = `
+.voices__list{display:block;columns:3;column-gap:1.1rem;grid-auto-rows:auto;margin:clamp(1.2rem,3vw,1.9rem) 0 0;padding:0}
+.voices__list>.vcard{display:block;width:auto;margin:0 0 1.6rem;break-inside:avoid;page-break-inside:avoid;-webkit-column-break-inside:avoid}
+.voices__list>.vcard:last-child{margin-bottom:0}
+.voices__list>.vcard .vcard__hit{height:auto}
+@media (max-width:820px){
+  .voices__list{columns:2;column-gap:.9rem}
+  .voices__list>.vcard{margin-bottom:1.4rem}
+}
+@media (max-width:520px){
+  .voices__list{columns:1;column-gap:0}
+  .voices__list>.vcard{margin-bottom:1.3rem}
+}
+`;
+
+  /* the boxed row of stages: one cell per stage, a hairline between the cells, the same treatment
+     as the figures row. Only on a page whose stages ask for it. */
+  var STAGES_ROW_CSS = `
+html:not(.no-js) .stages--row .wrap{display:block}
+.stages--row .stages__cells{list-style:none;margin:clamp(1.2rem,2.6vw,1.8rem) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.stages--row .stages__cell{background:var(--paper);padding:1.15rem 1.05rem;display:flex;flex-direction:column;gap:.4rem;min-width:0}
+.stages--row .stages__cell-n{font-family:var(--sans);font-size:var(--step--1);font-weight:700;letter-spacing:.1em;color:var(--accent);line-height:1}
+.stages--row .stages__cell-title{font-family:var(--serif);font-size:var(--step-1);line-height:1.2;letter-spacing:-.01em}
+.stages--row .stages__cell-text{font-size:var(--step--1);line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.stages--row .stages__cell-media{margin-top:.45rem}
+.stages--row .stages__cell-img{width:100%;height:auto}
+.stages--row .scards__problem{margin-top:.35rem}
+@media (max-width:560px){
+  .stages--row .stages__cells{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:340px){
+  .stages--row .stages__cells{grid-template-columns:1fr}
+}
+`;
 
   /* ---------------- stylesheet ---------------- */
 
@@ -4597,6 +4799,20 @@ h1,h2,h3,h4{color:var(--heading)}
     /* custom-code sections carry their own CSS, scoped to themselves */
     var own = codeCss(state);
     if (own) css += '\n' + own;
+    /* The boxed row of stages lays out as one row of cells, and its rules go on the page only when a
+     stages block asks for that layout: a campaign without one keeps exactly the stylesheet it had. */
+  function needsStagesRow(state) {
+    return ((state && state.sections) || []).some(function (s) {
+      return s && !s.hidden && s.type === 'stages' && s.layout === 'row';
+    });
+  }
+
+  /* the Instagram block's rules, only on a page that carries a post */
+    if (needsInstagram(state)) css += '\n' + IG_CSS;
+    /* the voices masonry, only on a page that carries a voices block */
+    if (needsVoices(state)) css += '\n' + VOICES_CSS;
+    /* the boxed row of stages, only on a page whose stages ask for it */
+    if (needsStagesRow(state)) css += '\n' + STAGES_ROW_CSS;
     return css;
   }
 
@@ -4863,6 +5079,7 @@ h1,h2,h3,h4{color:var(--heading)}
         case 'toggle': html = toggleHtml(s, inline, imageMap, pre, accent); break;
         case 'stepper': html = stepperHtml(s, inline, imageMap, pre, accent); break;
         case 'voices': html = voicesHtml(s, inline, imageMap, pre, accent); break;
+        case 'instagram': html = instagramHtml(s, pre, accent); break;
         case 'actions': html = actionsHtml(s, inline, imageMap, pre, accent); break;
         case 'share': html = shareHtml(s, pre, accent, state); break;
         case 'cards': html = cardsHtml(s, inline, imageMap, pre, accent); break;
@@ -4980,7 +5197,39 @@ h1,h2,h3,h4{color:var(--heading)}
     var body = applyTextSizes(buildBody(state, inline, imageMap));
     ANCHOR_TAKEN = null;
     var hasBar = (state.sections || []).some(function (s) { return s.type === 'header' && !s.hidden; });
-    var favicon = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='" + encodeURIComponent(accent) + "'/%3E%3C/svg%3E";
+    /* The inline build is the preview, and the preview is a document with a tab of its own, so its
+       icon has to be a real picture. opts.icon is the project's icon cut to 32px by the editor, or
+       the bundled There Is No Earth B mark: the same pixels the download writes as favicon-32.png.
+       The flat accent square is only what is left if neither is on hand. */
+    var accentSquare = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='" + encodeURIComponent(accent) + "'/%3E%3C/svg%3E";
+    var inlineIcon = opts.icon ||
+      ((typeof window !== 'undefined' && window.CAMPAIGN_FAVICONS && window.CAMPAIGN_FAVICONS['32']) || '') ||
+      accentSquare;
+    var inlineIconSvg = /^data:image\/svg/i.test(inlineIcon);
+    var inlineIconLink = '<link rel="icon" type="' + (inlineIconSvg ? 'image/svg+xml' : 'image/png') + '"' +
+      (inlineIconSvg ? '' : ' sizes="32x32"') + ' href="' + esc(inlineIcon) + '">';
+    /* A page written into an open tab with document.write does not move that tab's icon: Chrome keeps
+       the icon the tab already had, however plainly the new head links one. Handing the browser the
+       same link again once the new document is in place does move it, and it has to be tried more
+       than once: the write can land while the tab is still finishing its first load, and a nudge at
+       that moment is dropped. So the page nudges its own icon a few times over the first two seconds.
+       Each pass reads the icon link that is on the page at that moment, so a late pass can only
+       repeat the current icon, never bring back an older one. This belongs to the preview only: the
+       published page links three real files in its head and needs none of it, and none of this is
+       written into the download. */
+    var inlineIconNudge = '<script>(function(){' +
+      'function go(){try{' +
+      'var l=document.querySelector(\'link[rel~="icon"]\');if(!l)return;' +
+      'var h=l.getAttribute(\'href\');if(!h)return;' +
+      'var n=document.createElement(\'link\');n.rel=\'icon\';' +
+      'n.type=l.getAttribute(\'type\')||\'image/png\';' +
+      'var z=l.getAttribute(\'sizes\');if(z)n.sizes=z;' +
+      'n.href=h+\'#preview-\'+(new Date()).getTime();' +
+      'if(l.parentNode)l.parentNode.removeChild(l);' +
+      '(document.head||document.documentElement).appendChild(n);' +
+      '}catch(e){}}' +
+      'setTimeout(go,0);setTimeout(go,250);setTimeout(go,800);setTimeout(go,1800);' +
+      '})();<\/script>';
 
     var head = [
       '<!DOCTYPE html>',
@@ -4994,7 +5243,8 @@ h1,h2,h3,h4{color:var(--heading)}
       desc ? '<meta name="description" content="' + esc(desc) + '">' : '',
       '<meta name="color-scheme" content="light">',
       '<meta name="theme-color" content="' + esc(accent) + '">',
-      inline ? '<link rel="icon" href="' + favicon + '">' : '',
+      inline ? inlineIconLink : '',
+      inline ? inlineIconNudge : '',
       inline ? '' : '<link rel="icon" href="' + asset('favicon-32.png') + '" sizes="32x32" type="image/png">',
       inline ? '' : '<link rel="icon" href="' + asset('icon-512.png') + '" sizes="512x512" type="image/png">',
       inline ? '' : '<link rel="apple-touch-icon" href="' + asset('apple-touch-icon.png') + '">',
@@ -5029,6 +5279,9 @@ h1,h2,h3,h4{color:var(--heading)}
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>' +
       '</button>',
       (PREVIEW ? '<script>window.__cePreview=1;</script>' : '') +
+      /* the Instagram block: their renderer once for the page, then the Load more button */
+      (needsInstagram(state) ? '<script async src="https://www.instagram.com/embed.js"></script>' : '') +
+      (hasMoreInstagram(state) ? '<script>\n' + IG_JS + '</script>' : '') +
       (inline ? '<script>\n' + SITE_JS + '</script>' : '<script src="' + asset('script.js') + '" defer></script>'),
       (!PREVIEW && entry.id === base.id) ? projectBlock(projectForPage) : '',
       '</body>',
@@ -5056,6 +5309,7 @@ h1,h2,h3,h4{color:var(--heading)}
       '- `images/` — your pictures, already resized',
       '',
       'Nothing loads from the internet: no fonts, no scripts, no trackers. That means it works offline and it cannot break because some other company changed something.',
+      needsInstagram(state) ? 'Except the Instagram block: the posts in it are drawn by Instagram\u2019s own script. If a visitor blocks that script, or a post is deleted or made private, the card keeps its frame and its View on Instagram link instead of the page breaking.' : null,
       '',
       '## Put it online with Cloudflare Pages (free, code stays private)',
       '',
@@ -5142,6 +5396,12 @@ h1,h2,h3,h4{color:var(--heading)}
     defaultState: defaultState,
     DP_NOTE: DP_NOTE,
     newSection: newSection,
+    igPost: igPost,
+    igPostsOf: igPostsOf,
+    needsInstagram: needsInstagram,
+    hasMoreInstagram: hasMoreInstagram,
+    IG_FIRST: IG_FIRST,
+    IG_STEP: IG_STEP,
     buildSite: buildSite,
     buildCss: buildCss,
     buildReadme: buildReadme,
