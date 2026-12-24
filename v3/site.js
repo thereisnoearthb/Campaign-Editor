@@ -1213,6 +1213,9 @@
       acts +
       (s.small ? '<p class="hero__small"' + T(pre, 'small') + '>' + prose(s.small) + '</p>' : '');
     var media = heroMediaHtml(s, inline, imageMap);
+    /* a hero with no words, no buttons and no picture is not published: an empty block would print as
+       a blank band. The editor still shows the block so there is somewhere to type */
+    if (!PREVIEW && !media && !s.headline && !s.standfirst && !points.length && !s.pointsNote && !s.small && !acts) return '';
     if (cover) {
       /* the picture fills the block and crops to cover, so it never stretches; the shade sits
          between the picture and the words so the heading keeps its contrast on any photo */
@@ -1757,10 +1760,15 @@
     out.push('      </div>');
     out.push('      <div class="stepper__acts">');
     items.forEach(function (o, k) {
-      var href = actionHref(o.i) || '#';
+      var href = actionHref(o.i);
+      /* an item with no link gets no button: a button that goes nowhere would jump to the top of the
+         page. The title stays, so the step still reads */
+      var go = href
+        ? '<a class="btn stepper__go"' + buttonAttr(s, 'item-' + o.n, pre, 'items.' + o.n + '.label') + ' href="' + esc(href) + '" target="_blank" rel="noopener">' + iconSvg(iconFor(o.i)) + '<span class="action__btn__label">' + esc(oneLine(o.i.label) || oneLine(o.i.title)) + '</span></a>'
+        : '';
       out.push('        <div class="stepper__act" data-act="' + k + '"' + (k === 0 ? '' : ' hidden') + '>' +
         '<h3 class="stepper__act-title"' + T(pre, 'items.' + o.n + '.label') + '>' + rich(o.i.label) + '</h3>' +
-        '<a class="btn stepper__go"' + buttonAttr(s, 'item-' + o.n, pre, 'items.' + o.n + '.label') + ' href="' + esc(href) + '" target="_blank" rel="noopener">' + iconSvg(iconFor(o.i)) + '<span class="action__btn__label">' + esc(oneLine(o.i.label) || oneLine(o.i.title)) + '</span></a>' +
+        go +
         '<button type="button" class="stepper__did" data-done="' + k + '">I have done this</button>' +
         '</div>');
     });
@@ -2085,14 +2093,18 @@
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
     if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <ul class="share__list">');
+    /* the Instagram button used to open instagram.com itself. It now opens the campaign's own profile
+       when the campaign has set one, and when it has not it only copies the address and the caption */
+    var igProfile = socialUrl(((camp && camp.social) || {}).instagram || '');
     items.forEach(function (c) {
       var needsUrl = !!c.needsUrl;
+      var openAfter = c.k === 'instagram' ? igProfile : (c.openAfter || '');
       var attrs = buttonAttr(s, 'share', pre, 'channels') + ' data-share="' + c.k + '"' +
         (needsUrl ? ' data-needs-url="1"' : '') +
         (c.copy ? ' data-copy="' + c.copy + '"' : '') +
         (c.prefilled ? '' : ' data-copy-first="caption"') +
         (c.note ? ' data-note="' + esc(c.note) + '"' : '') +
-        (c.openAfter ? ' data-open="' + esc(c.openAfter) + '"' : '') +
+        (openAfter ? ' data-open="' + esc(openAfter) + '"' : '') +
         (needsUrl && !url ? ' hidden' : '');
       var inner = iconSvg(c.icon) + '<span class="action__btn__label">' + esc(c.label) + '</span>';
       if (c.copy) {
@@ -2617,6 +2629,9 @@
       '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">View this post on Instagram</a>' +
       '</blockquote>' +
       '</div>' +
+      /* shown only when the post does not arrive: a deleted or private post would otherwise leave a
+         tall empty frame with nothing in it */
+      '<p class="ig-card__gone">This post is no longer available on Instagram.</p>' +
       '<a class="ig-card__link" href="' + esc(p.url) + '" target="_blank" rel="noopener">View on Instagram</a>' +
       '</div>';
   }
@@ -2726,6 +2741,11 @@
 .ig-card__frame blockquote.instagram-media{width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
 .ig-card__frame iframe.instagram-media{display:block;width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;border:0!important}
 .ig-card__frame a{display:block;padding:1rem 1.1rem;font-size:var(--step--1);color:var(--accent)}
+.ig-card__gone{display:none;margin:.6rem 0 0;font-family:var(--sans);font-size:var(--step--1);color:var(--muted)}
+.ig-card.is-gone .ig-card__frame{display:none}
+.ig-card.is-gone{padding:.9rem 0;border-top:1px solid var(--rule)}
+.ig-card.is-gone .ig-card__gone{display:block}
+.ig-card__frame iframe{max-width:100%}
 .ig-card__link{align-self:flex-start;font-family:var(--sans);font-size:var(--step--1);line-height:1.4;color:var(--muted)}
 .ig-card__link:hover,.ig-card__link:focus-visible{color:var(--ink)}
 .ig__more{display:flex;justify-content:center;margin-top:clamp(1.6rem,3vw,2.2rem)}
@@ -2903,6 +2923,9 @@ section[data-tone="paper"],section[data-tone="accent"],section.cta{padding-block
    section, and it is the same however many breaks were typed */
 .para{display:block}
 .para+.para{margin-top:var(--gap-prose)}
+/* a word with no spaces, a pasted link or a long hashtag, breaks rather than pushing the page wider
+   than the phone. Ordinary words are untouched: break-word only acts on a word that cannot fit. */
+.wrap p,.wrap li,.wrap h1,.wrap h2,.wrap h3,.wrap td,.wrap th,.wrap figcaption,.para,.action__reason,.acts__cap{overflow-wrap:break-word}
 .section-intro{margin-top:var(--gap-para);color:var(--ink);max-width:52ch}
 /* the first thing after the heading block gets real room, from one value, so every
    section breathes the same way instead of each one carrying its own number */
@@ -3707,6 +3730,29 @@ h1,h2,h3,h4{color:var(--heading)}
     });
     var doc = document.documentElement;
     doc.classList.remove('no-js');
+
+    /* a browser without declarative shadow DOM leaves a code block's template inert, so the block's
+       own HTML is moved into the element instead: the content shows, with its style applied to the
+       page. Browsers that support it keep the sealed version and never reach this */
+    Array.prototype.forEach.call(document.querySelectorAll('.code-seal'), function (seal) {
+      if (seal.shadowRoot || !seal.querySelector('template')) return;
+      var tpl = seal.querySelector('template');
+      seal.innerHTML = tpl.innerHTML;
+    });
+
+    /* an Instagram post that has been deleted or made private never fills its frame: Instagram leaves
+       an iframe in it with no height at all. After a few seconds a card like that says the post is gone
+       instead of holding a tall blank box, and keeps its View on Instagram link */
+    var igCards = document.querySelectorAll('.ig-card');
+    if (igCards.length) {
+      setTimeout(function () {
+        Array.prototype.forEach.call(igCards, function (card) {
+          var emb = card.querySelector('.ig-card__frame iframe');
+          var h = emb ? emb.getBoundingClientRect().height : 0;
+          if (h < 40) card.classList.add('is-gone');
+        });
+      }, 4000);
+    }
 
     /* photo slider: one photo is just a photo; two or more get arrows, dots, keys and swipe */
     Array.prototype.forEach.call(document.querySelectorAll('[data-slider]'), function (sl) {
@@ -5052,7 +5098,9 @@ h1,h2,h3,h4{color:var(--heading)}
     if (Object.prototype.hasOwnProperty.call(campaign, 'footerText')) return String(campaign.footerText || '');
     var previous = (state.sections || []).find(function (s) { return s && s.type === 'footer' && !s.hidden; });
     if (!previous) previous = (state.sections || []).find(function (s) { return s && s.type === 'footer'; });
-    return previous ? String(previous.movement || '') : '';
+    /* an older project keeps the footer's words in movement; the block the library makes keeps them
+       in text. Both are read, so neither is lost */
+    return previous ? String(previous.movement || previous.text || '') : '';
   }
 
   /* a profile link only goes on the page when it is a real web address */
@@ -5290,6 +5338,11 @@ h1,h2,h3,h4{color:var(--heading)}
       '<!DOCTYPE html>',
       '<html lang="' + esc(entry.code) + '" class="no-js">',
       '<head>',
+      /* The no-js marker comes off here, inline, before the stylesheet is applied: the fallback row
+         the stylesheet draws for a page without JavaScript would otherwise paint for as long as the
+         deferred script takes to arrive. With JavaScript off this line never runs, the marker stays,
+         and the fallback is exactly as it was. */
+      '<script>document.documentElement.className=document.documentElement.className.replace(/\\bno-js\\b/g,"").replace(/\\s+/g," ").trim();</script>',
       '<meta charset="utf-8">',
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
       '<title>' + esc(title) + '</title>',
