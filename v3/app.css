@@ -477,12 +477,19 @@ select.input{cursor:pointer}
 .library__hint{font-size:.78rem;color:var(--muted);max-width:44ch}
 .library__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
 /* a library card stacks: the mark on top, then the name, then what the block is for, all left aligned */
-.lib-card{display:grid;grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:.3rem;align-items:start;justify-items:start;text-align:left;border:1px solid var(--rule);border-radius:9px;background:var(--panel);padding:.6rem .6rem .7rem;cursor:grab;touch-action:none;height:100%}
+.lib-card{position:relative;display:grid;grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:.3rem;align-items:start;justify-items:start;text-align:left;border:1px solid var(--rule);border-radius:9px;background:var(--panel);padding:.6rem .6rem .7rem;cursor:grab;touch-action:none;height:100%}
 .lib-card:hover{border-color:var(--accent);background:#fff}
 .lib-card__glyph{grid-row:auto;color:var(--accent);opacity:.85;display:grid;place-items:center;width:24px;height:24px;justify-items:start}
 .lib-card__name{font-size:.85rem;font-weight:600}
 .lib-card__alias{font-size:.7rem;color:var(--muted);line-height:1.3}
 .lib-card__desc{font-size:.72rem;color:var(--muted);line-height:1.35}
+/* the plus: a cue inside the card that says this adds something. It is a span inside the
+   button, never a second control, so one click or tap still adds one block. It sits in the
+   top-right corner over the mark's row, where no words run. */
+.lib-card__plus{display:grid;place-items:center;position:absolute;top:.42rem;right:.42rem;width:20px;height:20px;border:1px solid var(--rule-strong);border-radius:50%;background:var(--panel);color:var(--accent)}
+.lib-card:hover .lib-card__plus{border-color:var(--accent)}
+/* phone-only cue: hidden wherever the phone rules are not in play */
+.library__hint--phone{display:none}
 body.is-lib-drag{cursor:grabbing}
 body.is-dragging{cursor:grabbing}
 .lib-ghost{position:fixed;z-index:80;transform:translate(10px,-50%);background:var(--ink);color:#fff;font-size:.8rem;padding:.35rem .6rem;border-radius:6px;pointer-events:none;opacity:.95}
@@ -960,7 +967,9 @@ select.input,select.mini__select{
   body.ph-list .ph-reorder{display:inline-flex;align-items:center;min-height:44px;padding:0 .8rem;border:1px solid var(--rule-strong);border-radius:8px;background:var(--panel);font-family:inherit;font-size:.86rem;font-weight:500;color:var(--ink);cursor:pointer}
   body.ph-moving .ph-reorder{background:var(--ink);border-color:var(--ink);color:#fff}
 
-  body.ph-list .sections{counter-reset:secnum;margin-top:1.15rem;border-top:1px solid var(--rule)}
+  /* the list of sections scrolls inside its own box on a phone, with momentum, so a finger that
+     means to scroll moves the list instead of opening the row it happens to land on */
+  body.ph-list .sections{counter-reset:secnum;margin-top:1.15rem;border-top:1px solid var(--rule);max-height:calc(100dvh - 16rem);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
   body.ph-list .sec{border:0;border-bottom:1px solid var(--rule);border-radius:0;background:var(--panel);padding:0}
   body.ph-list .sec__head{display:flex;align-items:center;gap:.7rem;min-height:66px;padding:.5rem 1rem}
   body.ph-list .sec__head::before{counter-increment:secnum;content:counter(secnum);flex:none;width:1.15rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -978,8 +987,25 @@ select.input,select.mini__select{
   body.ph-list .sec.is-hidden .sec__head::after{content:"Hidden";flex:none;order:2;font-size:.6rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);border:1px solid var(--rule-strong);border-radius:999px;padding:.14rem .42rem}
   body.ph-list .ph-add{display:flex;align-items:center;gap:.55rem;width:100%;min-height:58px;padding:0 1rem;border:0;border-bottom:1px solid var(--rule);background:transparent;color:var(--accent);font-family:inherit;font-size:.92rem;font-weight:600;text-align:left;cursor:pointer}
   body.ph-list .library{display:none}
-  body.ph-list.ph-library .library{display:block;padding:1rem}
-  body.ph-list.ph-library .library__grid{grid-template-columns:1fr}
+  /* the library is its own scroller too: a long list of blocks scrolls under the finger and the
+     finger never adds one by accident. The height leaves the box clear of the bar at the bottom
+     and lets the whole list be reached by scrolling it, not by scrolling the page. */
+  body.ph-list.ph-library .library{display:block;padding:1rem;max-height:calc(100dvh - 9rem);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+  /* the same cards the desktop draws, two to a line: the block's own mark, its name and its
+     description, every card as tall as its row so the list reads as a grid and not a column */
+  body.ph-list.ph-library .library__grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:.5rem;touch-action:pan-y}
+  body.ph-list.ph-library .lib-card{position:relative;padding:.55rem 2rem .6rem .55rem;gap:.2rem;height:100%;touch-action:pan-y}
+  body.ph-list.ph-library .lib-card__glyph{width:20px;height:20px}
+  body.ph-list.ph-library .lib-card__glyph svg{width:20px;height:20px}
+  body.ph-list.ph-library .lib-card__name{font-size:.82rem;line-height:1.22;min-width:0;overflow-wrap:anywhere}
+  body.ph-list.ph-library .lib-card__alias{font-size:.66rem;line-height:1.2}
+  /* two lines of description and then an ellipsis, so no card runs away with the row */
+  body.ph-list.ph-library .lib-card__desc{font-size:.7rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:2.6em}
+  /* the plus: a cue inside the card that says this adds something. It is a span, so a tap on
+     it is a tap on the card and one tap adds one block */
+  body.ph-list.ph-library .lib-card__plus{top:.45rem;right:.45rem;width:22px;height:22px}
+  body.ph-list.ph-library .library__hint--wide{display:none}
+  body.ph-list.ph-library .library__hint--phone{display:block}
 
   /* --- reorder mode --- */
   body.ph-moving .sec__toggle{pointer-events:none}
