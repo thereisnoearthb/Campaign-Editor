@@ -627,7 +627,7 @@
         bodyFont: 'inter',
         photoRadius: 6,
         description: 'Your campaign description',
-        creditLine: 'By [organisation] for [your campaign name]'
+        footerText: 'Your campaign title'
       },
       languages: ['English'],
       sections: [
@@ -693,13 +693,14 @@
         },
         {
           type: 'sources',
+          style: 'table',
           heading: 'Sources and further reading',
           note: 'Sample entries. Replace them with the sources you actually cite, and check every link before you publish.',
           tone: 'ink',
           radius: '0',
           items: [
-            { title: 'Example source one', url: 'https://example.com/' },
-            { title: 'Example source two', url: 'https://example.com/' }
+            { title: 'Example source one', meta: '2026', articleTitle: 'The page you are citing', url: 'https://example.com/' },
+            { title: 'Example source two', meta: '2026', articleTitle: 'Another page you are citing', url: 'https://example.com/' }
           ]
         }
       ]
@@ -5294,6 +5295,10 @@ h1,h2,h3,h4{color:var(--heading)}
 
   /* ---------------- README that ships inside the zip ---------------- */
 
+
+  /* The licence that travels with the files. It is never linked from the page and no visitor
+     sees it: it sits in the folder so that the font licence goes with the fonts when the folder
+     is handed to the organisation that runs the campaign. */
   function buildReadme(state) {
     var name = (state.campaign && state.campaign.name) || 'Campaign';
     return [
