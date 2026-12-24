@@ -3551,12 +3551,13 @@ span.btn{cursor:default}
   .site-bar__cta{display:none}
   .site-bar__end{gap:0}
 }
-/* under 360 there is no room for the logo and the name both: the name wins, so the
-   mark steps out and the name stays whole instead of breaking mid-word */
+/* the narrowest phones keep the mark too: the name is what gives way, held on one
+   line and cut with an ellipsis rather than broken mid-word, so the bar stays one row
+   and the mark, the name and the menu button never meet */
 @media (max-width:360px){
-  .site-bar__logo{display:none}
-  .site-bar__name{font-size:.72rem}
-  .site-bar__sub{font-size:.68rem}
+  .site-bar__logo{width:1.7rem;height:1.7rem;border-radius:4px}
+  .site-bar__name{font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .site-bar__sub{font-size:.68rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .site-bar__end{gap:.3rem}
   .site-bar__cta{padding:.4rem .62rem;font-size:.72rem}
   .locale-switch summary{padding:.38rem .42rem;font-size:.8rem}
@@ -3626,7 +3627,10 @@ h1,h2,h3,h4{color:var(--heading)}
 .dp__preview{margin:0;justify-self:stretch;text-align:center;font-family:var(--sans);font-size:var(--step--1);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
 /* the picture is drawn square and saved square, but it is shown as the circle an Instagram profile
    picture crops it to, so the crop is seen before the download rather than after */
-.dp__frame{width:min(20rem,78vw);border:1px solid var(--rule);border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--accent) 8%,var(--paper))}
+/* the circle sits on the same axis as the Preview label under it. The frame is narrower than
+   its column on a phone (78vw against a full-width column), and the column aligns its children
+   to the start, which left the circle hard against the left edge and the label centred */
+.dp__frame{width:min(20rem,78vw);justify-self:center;border:1px solid var(--rule);border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--accent) 8%,var(--paper))}
 /* a DP with no picture yet: a plain square where the picture goes, and nothing baked in */
 .dp__frame--empty{aspect-ratio:1/1;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 5%,var(--paper));border-style:dashed}
 .dp__placeholder{font-family:var(--sans);font-size:var(--step--1);letter-spacing:.02em;color:var(--muted)}
