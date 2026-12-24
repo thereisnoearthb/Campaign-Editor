@@ -2029,12 +2029,14 @@
     items.forEach(function (o) {
       var i = o.i, n = o.n;
       var href = actionHref(i);
-      /* the headline and the button are two fields. The headline falls back to the button text when
-         it is empty, and the button falls back to the headline, so every section written before these
-         were separate reads exactly as it did, and neither one is ever left blank. */
-      var head = oneLine(i.title) || oneLine(i.label);
+      /* the headline and the button text are two fields and they stay apart. An item that carries
+         a headline key shows exactly what is in it, even nothing; only an item written before the
+         field existed falls back to its button text, so an old section reads as it always did.
+         The button falls back to the headline only when its own words are empty. */
+      var hasTitle = Object.prototype.hasOwnProperty.call(i, 'title');
+      var head = hasTitle ? oneLine(i.title) : oneLine(i.label);
       var cta = oneLine(i.label) || head;
-      var headKey = oneLine(i.title) ? 'items.' + n + '.title' : 'items.' + n + '.label';
+      var headKey = (hasTitle && oneLine(i.title)) ? 'items.' + n + '.title' : 'items.' + n + '.label';
       var btnKey = oneLine(i.label) ? 'items.' + n + '.label' : 'items.' + n + '.title';
       out.push('      <li class="action">');
       out.push('        <div class="action__text">');
@@ -5309,7 +5311,11 @@ h1,h2,h3,h4{color:var(--heading)}
     return { html: head.join('\n') + '\n', css: css, js: SITE_JS, images: imagesUsed(state), fonts: fontFiles(state) };
   }
 
-  /* ---------------- README that ships inside the zip ---------------- */
+  /* ---------------- the folder's README, no longer written ----------------
+     The export used to carry a README.md with the deployment steps and the font licence. Inu
+     decided the folder should be only the site and the words belong in the campaign Doc, so
+     nothing writes this any more. It is kept here as the record of the licence text that used
+     to travel with the fonts. */
 
 
   /* The licence that travels with the files. It is never linked from the page and no visitor
@@ -5425,7 +5431,6 @@ h1,h2,h3,h4{color:var(--heading)}
     IG_STEP: IG_STEP,
     buildSite: buildSite,
     buildCss: buildCss,
-    buildReadme: buildReadme,
     actionHref: actionHref,
     actionPageName: actionPageName,
     actionDisabledReason: actionDisabledReason,
