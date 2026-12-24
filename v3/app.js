@@ -50,7 +50,6 @@
     loadModal: document.getElementById('load-modal'),
     loadChoose: document.getElementById('load-choose'),
     loadNote: document.getElementById('load-note'),
-    loadBase: document.getElementById('load-base'),
     loadChoice: document.getElementById('load-choice'),
     loadQuestion: document.getElementById('load-question'),
     loadReplace: document.getElementById('load-replace'),
@@ -258,7 +257,7 @@
             { v: 'wide', label: 'Wide, 16:9 (default)' },
             { v: 'tall', label: 'Tall, 9:16 reel' }
           ] },
-          { k: 'photo', label: 'Photo of the person', type: 'image', size: 'A square, 400 \u00d7 400 or larger', when: 'text', whenKey: 'mt', hint: 'Optional. Shown as a small portrait beside their name. Leave it empty and the card is just the name and the words.' },
+          { k: 'photo', label: 'Photo of the person', type: 'image', size: 'A square, 400 \u00d7 400 or larger', when: 'text', whenKey: 'mt', hint: 'Optional. Shown as a small portrait above their name. Leave it empty and the card is just the name and the words.' },
           { k: 'photoShape', label: 'Photo shape', type: 'select', tr: false, when: 'text', whenKey: 'mt', options: [
             { v: 'round', label: 'Round, like a profile picture (default)' },
             { v: 'square', label: 'Square, with soft corners' }
@@ -1209,7 +1208,7 @@
           ' value="' + esc(textForLanguage(section, 'photoAlts.' + n, (section.photoAlts && section.photoAlts[n]) || (n === 0 ? section.alt || '' : ''), editLang)) + '" placeholder="What it shows" aria-label="Description of photo ' + (n + 1) + '">' +
           '<div class="photo-row__actions">' +
           '<label class="file-btn">' + (n === 0 ? 'Choose picture' : 'Replace') + '<input type="file" accept="image/*" data-hero-photo="' + n + '" data-si="' + si + '"></label>' +
-          '<button type="button" class="btn btn--quiet" data-hero-photo-remove="' + n + '" data-si="' + si + '">Remove</button>' +
+          '<button type="button" class="btn btn--ghost" data-hero-photo-remove="' + n + '" data-si="' + si + '">Remove</button>' +
           '</div></div></div>';
       }).join('');
       /* no pictures yet: just the button, with nothing beside it */
@@ -1276,7 +1275,7 @@
         ? '<span class="image-field__thumb image-field__thumb--filled"><img src="' + esc(v) + '" alt=""></span>'
         : '';
       var remove = v
-        ? '<button type="button" class="btn btn--quiet" data-act="img-remove" data-si="' + si + '" data-ii="' + (ii === '' ? '' : ii) + '" data-k="' + f.k + '">Remove</button>'
+        ? '<button type="button" class="btn btn--ghost" data-act="img-remove" data-si="' + si + '" data-ii="' + (ii === '' ? '' : ii) + '" data-k="' + f.k + '">Remove</button>'
         : '';
       var sizeNote = f.size ? '<p class="field__hint">Best size: ' + esc(f.size) + '.</p>' : '';
       /* a picture the page draws on a canvas has to travel inside the page, so it is uploaded and
@@ -1346,11 +1345,17 @@
     }
 
     if (f.type === 'code') {
+      var codePhone = phPhone();
       return '<div class="field">' + label +
         '<textarea class="textarea textarea--code" id="' + id + '" rows="' + (f.rows || 16) + '"' + data +
-        ' spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"' +
-        ' style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.82rem;line-height:1.55;white-space:pre;overflow-x:auto;tab-size:2">' +
-        esc(value || '') + '</textarea>' + hint + '</div>';
+        (codePhone ? ' readonly' : '') +
+        ' spellcheck="false" autocapitalize="off" autocomplete="off" wrap="' + (codePhone ? 'soft' : 'off') + '"' +
+        ' style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.82rem;line-height:1.55;' +
+        (codePhone ? 'white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden;' : 'white-space:pre;overflow-x:auto;') +
+        'tab-size:2">' +
+        esc(value || '') + '</textarea>' +
+        (codePhone ? '<p class="field__hint ph-code-note">The code is edited on a desktop. It shows here so you can check it, and it is never changed by the phone.</p>' : '') +
+        hint + '</div>';
     }
 
     var placeholder = '';
@@ -1579,12 +1584,17 @@
         '<input class="input input--sm" type="number" min="12" max="64" step="1" id="section-size-' + si + '" data-section-size="' + si + '" value="' + (CS.sectionTextSize(section) || '') + '" placeholder="Design default" aria-describedby="section-size-help-' + si + '">' +
         '<p class="field__hint" id="section-size-help-' + si + '">Set one size in px for this section. It scales down automatically on smaller screens. Leave blank for the design default.</p></div>'
       : '';
-    var body = sectionCodeRowHtml(si) + sharedSize + sectionButtonStyleHtml(si, section) + (anchorField ? fieldHtml(si, '', anchorField, section, lang) : '') +
-      (section.type === 'code' ? '' : styleRowHtml(section, si)) +
-      spec.fields.filter(function (f) { return f.k !== 'anchor' && fieldApplies(f, section, null); })
+    var styleBits = sectionCodeRowHtml(si) + sharedSize + sectionButtonStyleHtml(si, section) + (anchorField ? fieldHtml(si, '', anchorField, section, lang) : '') +
+      (section.type === 'code' ? '' : styleRowHtml(section, si));
+    var contentBits = spec.fields.filter(function (f) { return f.k !== 'anchor' && fieldApplies(f, section, null); })
         .map(function (f) { return fieldHtml(si, '', f, section, lang); }).join('');
-    if (spec.list) body += listHtml(si, section, spec.list, lang);
-    if (spec.list2) body += listHtml(si, section, spec.list2, lang);
+    if (spec.list) contentBits += listHtml(si, section, spec.list, lang);
+    if (spec.list2) contentBits += listHtml(si, section, spec.list2, lang);
+    /* on a phone the words and pictures come first and the styling sits under them: he opens a
+       section to write it, not to pick a colour. The desktop keeps its own order. */
+    var body = phPhone()
+      ? contentBits + '<div class="ph-stylewrap"><p class="ph-stylehead">Style this section</p>' + styleBits + '</div>'
+      : styleBits + contentBits;
     var name = sectionName(section, spec.label);
     /* the page has one header and one footer: either can be hidden from the published page and
        brought back, but neither can be duplicated or deleted. The row keeps its drag lock, its
@@ -1699,7 +1709,7 @@
     var v = state.campaign[key] || '';
     var row = 'image-field' + (key === 'shareImage' ? ' image-field--og' : ' image-field--fav');
     var pick = '<label class="file-btn">Choose picture<input type="file" accept="image/*" data-campimg="' + key + '"></label>';
-    var remove = v ? '<button type="button" class="btn btn--quiet" data-campimg-remove="' + key + '">Remove</button>' : '';
+    var remove = v ? '<button type="button" class="btn btn--ghost" data-campimg-remove="' + key + '">Remove</button>' : '';
     /* nothing uploaded: the buttons on their own, at the height they keep once a picture arrives, so
        the row does not jump. No empty tile, nothing that says "no picture". */
     if (!v) return '<div class="' + row + ' image-field--empty"><div class="image-field__body">' + pick + '</div></div>' + campImageLinkHtml(key, '');
@@ -1829,6 +1839,7 @@
       return sectionHtml(s, i, state.sections.length);
     }).join('');
     renderImportReport();
+    phSync();
   }
 
   function renderFonts() {
@@ -2516,6 +2527,15 @@
     '.banner__slot:hover{background:rgba(46,74,121,.08)}'
   ].join('\n');
 
+  /* On a phone the preview is the page itself: no drag handles or hover outlines under a thumb,
+     and the inline editing bar sits above the editor's own bar instead of on top of it. This is
+     added only when the editor is on a phone, so the preview at a desktop width keeps them. */
+  var PHONE_PREVIEW_CSS = [
+    '.ce-grip,.ce-tools{display:none!important}',
+    'section[data-ce]:hover{box-shadow:none}',
+    '.ce-bar{bottom:76px}'
+  ].join('\n');
+
   function note(msg) {
     if (!PV.doc || !PV.doc.body) return;
     var n = PV.doc.querySelector('.ce-note');
@@ -2548,6 +2568,7 @@
     var section = state.sections[si];
     if (!section) return;
     readAndShrink(file, 1600).then(function (dataUrl) {
+      if (!dataUrl) return;
       var list = heroPhotosOf(section);
       if (which === 'add') list.push(dataUrl);
       else list[Number(which)] = dataUrl;
@@ -2936,6 +2957,7 @@
     var key = PV.imgKey;
     var maxDim = key === 'hero' || key.indexOf('compare') === 0 ? 1600 : 1280;
     readAndShrink(file, maxDim).then(function (dataUrl) {
+      if (!dataUrl) return;
       applyImage(slot, dataUrl);
       hideBar();
       renderForm(); renderPreview(); save(); pushHistory('Change picture');
@@ -3028,7 +3050,7 @@
       if (body) body.hidden = false;
     }
     closeOtherSections(si);
-    if (window.innerWidth <= 900) setView('edit');
+    if (phPhone()) phOpenSection(si);
     return li;
   }
 
@@ -3366,7 +3388,7 @@
     PV.doc = doc; PV.win = win; PV.edit = null; PV.img = null;
     var style = doc.getElementById('ce-style');
     if (!style) { style = doc.createElement('style'); style.id = 'ce-style'; doc.head.appendChild(style); }
-    style.textContent = PREVIEW_CSS;
+    style.textContent = PREVIEW_CSS + (phPhone() ? '\n' + PHONE_PREVIEW_CSS : '');
 
     var main = doc.querySelector('main');
     if (!main) return;
@@ -4565,6 +4587,9 @@
     if (!section && act !== 'drag' && act !== 'social-add' && act !== 'social-remove') return;
 
     if (act === 'toggle') {
+      /* on the phone a row opens that section on a screen of its own; there is no folding here */
+      if (phPhone() && document.body.classList.contains('ph-reorder')) return;
+      if (phPhone() && document.body.classList.contains('ph-list')) { phOpenSection(si); return; }
       var open = btn.getAttribute('aria-expanded') === 'true';
       var body = document.getElementById('sec-body-' + si);
       btn.setAttribute('aria-expanded', open ? 'false' : 'true');
@@ -4929,6 +4954,7 @@
     var key = input.getAttribute('data-campimg');
     setStatus('Reading the picture\u2026');
     readAndShrink(file, key === 'favicon' ? 512 : 1600).then(function (dataUrl) {
+      if (!dataUrl) return;
       state.campaign[key] = dataUrl;
       renderCampaignImages();
       renderPreview();
@@ -5507,7 +5533,7 @@
 
   /* the build this file came out of. It is written into the zip when the build is made, so a
      screenshot can say which build it is instead of it being a guess. */
-  var BUILD_ID = '1.0';
+  var BUILD_ID = 'v1';
 
   var dragFrom = null;
 
@@ -6366,21 +6392,222 @@
     if (moreMenu && moreMenu.open && !moreMenu.contains(e.target)) closeMenu();
   });
 
-  function setView(view) {
-    var preview = view === 'preview';
-    document.body.classList.toggle('show-preview', preview);
-    var btns = document.querySelectorAll('.phone-switch__btn');
-    Array.prototype.forEach.call(btns, function (b) {
-      var on = b.getAttribute('data-view') === view;
-      b.classList.toggle('is-on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    if (preview) renderPreview();
+  /* ---------------- the phone: three screens ----------------
+     Below 900px the editor is not one long column any more. It is a list of sections, one section
+     at a time, and the page. The same markup, the same fields, the same save: only the screen
+     changes, so nothing about the desktop is touched. */
+  var PH = { view: 'list', sec: 0 };
+
+  function phPhone() {
+    try { return window.matchMedia('(max-width:900px)').matches; } catch (e) { return false; }
   }
 
-  Array.prototype.forEach.call(document.querySelectorAll('.phone-switch__btn'), function (b) {
-    b.addEventListener('click', function () { setView(b.getAttribute('data-view')); });
-  });
+  function phEl(id) { return document.getElementById(id); }
+
+  function phScrollTop() {
+    var sc = phEl('editor');
+    if (sc) sc.scrollTop = 0;
+    window.scrollTo(0, 0);
+  }
+
+  /* everything the phone's chrome says about the campaign and the open section */
+  function phSync() {
+    var nameEl = phEl('ph-camp-name');
+    if (nameEl) {
+      var nm = textForLanguage(state.campaign, 'name', state.campaign.name || '', editLang);
+      nameEl.textContent = String(nm || '').trim() || 'Untitled campaign';
+    }
+    var prev = els.sections.querySelector('.sec.is-phopen');
+    if (prev) prev.classList.remove('is-phopen');
+    var sec = state.sections[PH.sec];
+    if (PH.sec >= state.sections.length) PH.sec = Math.max(0, state.sections.length - 1);
+    if (PH.view === 'section' && sec) {
+      var li = els.sections.querySelector('li.sec[data-si="' + PH.sec + '"]');
+      if (li) {
+        li.classList.add('is-phopen');
+        var body = li.querySelector('.sec__body');
+        if (body) body.hidden = false;
+        var tog = li.querySelector('.sec__toggle');
+        if (tog) tog.setAttribute('aria-expanded', 'true');
+      }
+      var nameOut = phEl('ph-secname');
+      var metaOut = phEl('ph-secmeta');
+      if (nameOut) nameOut.textContent = sectionName(sec, (SCHEMA[sec.type] || {}).label || '');
+      if (metaOut) metaOut.textContent = 'Section ' + (PH.sec + 1) + ' of ' + state.sections.length;
+      var foot = phEl('ph-secfoot');
+      if (foot) foot.hidden = false;
+      var fixed = sec.type === 'header' || sec.type === 'footer';
+      var del = phEl('ph-del');
+      if (del) del.hidden = fixed;
+      var hide = phEl('ph-hide');
+      if (hide) hide.textContent = sec.hidden ? 'Show this section' : 'Hide this section';
+    } else {
+      var f2 = phEl('ph-secfoot');
+      if (f2) f2.hidden = true;
+    }
+    var re = phEl('ph-reorder');
+    if (re) {
+      var on = document.body.classList.contains('ph-moving');
+      re.textContent = on ? 'Done' : 'Reorder';
+      re.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var back = phEl('ph-back-label');
+    if (back) back.textContent = PH.view === 'settings' ? 'Sections' : 'Sections';
+  }
+
+  function phSetView(view, si) {
+    if (si != null && si >= 0) PH.sec = si;
+    PH.view = view;
+    var b = document.body;
+    b.classList.toggle('ph-list', view === 'list');
+    b.classList.toggle('ph-section', view === 'section');
+    b.classList.toggle('ph-settings', view === 'settings');
+    b.classList.toggle('show-preview', view === 'preview');
+    if (view !== 'list') b.classList.remove('ph-library');
+    if (view !== 'list') b.classList.remove('ph-moving');
+    /* the settings are a <details> on a desktop: on a phone the screen itself is the open panel */
+    var st = document.getElementById('settings');
+    if (st && view === 'settings') st.open = true;
+    if (view === 'preview') {
+      renderPreview();
+      setTimeout(phWhere, 80);
+      /* the page scrolls inside its own frame, so the line that names the section in view is
+         kept fresh by a light timer while the preview is open */
+      if (!PH.whereTimer) PH.whereTimer = setInterval(phWhere, 220);
+    } else {
+      if (PH.whereTimer) { clearInterval(PH.whereTimer); PH.whereTimer = 0; }
+      phWhere();
+    }
+    phSync();
+    phScrollTop();
+  }
+
+  function phOpenSection(si) {
+    if (si == null || si < 0 || si >= state.sections.length) return;
+    endInline(true);
+    /* the section is open on the phone, so it must not stay folded: a later render would hide
+       the fields again the moment anything redrew the list */
+    var sec = state.sections[si];
+    if (sec && collapsed && collapsed.delete) collapsed.delete(sec);
+    phSetView('section', si);
+    var show = function () {
+      var li = els.sections.querySelector('li.sec[data-si="' + si + '"]');
+      var body = li && li.querySelector('.sec__body');
+      if (body) { body.hidden = false; body.removeAttribute('hidden'); }
+    };
+    show();
+    setTimeout(show, 120);
+    setTimeout(show, 400);
+  }
+
+  function phToggleReorder() {
+    var on = document.body.classList.toggle('ph-moving');
+    var re = phEl('ph-reorder');
+    if (re) { re.textContent = on ? 'Done' : 'Reorder'; re.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    if (on) toast('Tap the arrows to move a section.');
+  }
+
+  /* which section the page is showing: the first one whose bottom is still on screen */
+  function phPreviewSection() {
+    var doc = els.preview && els.preview.contentDocument;
+    var win = els.preview && els.preview.contentWindow;
+    if (!doc || !win) return null;
+    var nodes = doc.querySelectorAll('section[data-ce]');
+    /* the page header sticks to the top, so the section in view is the one under a line a third
+       of the way down the screen, not simply the first one still on it */
+    var line = Math.max(60, (win.innerHeight || 800) * 0.33);
+    var best = null;
+    for (var i = 0; i < nodes.length; i++) {
+      var r = nodes[i].getBoundingClientRect();
+      if (!r.height) continue;
+      var n = Number(nodes[i].getAttribute('data-ce'));
+      if (isNaN(n)) continue;
+      if (r.top <= line && r.bottom > line) return n;
+      if (r.top <= line) best = n;
+    }
+    return best;
+  }
+
+  function phWhere() {
+    var el = phEl('ph-where');
+    if (!el) return;
+    if (PH.view !== 'preview') { el.hidden = true; return; }
+    var si = phPreviewSection();
+    var sec = si == null ? null : state.sections[si];
+    var txt = sec ? sectionName(sec, (SCHEMA[sec.type] || {}).label || '') : '';
+    if (txt) { el.textContent = 'Viewing: ' + txt; el.hidden = false; }
+    else { el.hidden = true; }
+  }
+
+  function phWire() {
+    if (els.preview) {
+      els.preview.addEventListener('load', function () {
+        try { els.preview.contentWindow.addEventListener('scroll', phWhere); } catch (e) {}
+        phWhere();
+      });
+    }
+    var on = function (id, fn) { var el = phEl(id); if (el) el.addEventListener('click', fn); };
+    on('ph-settings', function () { phSetView('settings'); });
+    on('ph-back', function () { phSetView('list'); });
+    on('ph-preview', function () { phSetView('preview'); });
+    on('ph-preview2', function () { phSetView('preview'); });
+    on('ph-sections', function () { phSetView('list'); });
+    on('ph-editsec', function () {
+      var si = phPreviewSection();
+      phOpenSection(si == null ? PH.sec : si);
+    });
+    on('ph-reorder', phToggleReorder);
+    on('ph-add', function () {
+      var open = document.body.classList.toggle('ph-library');
+      if (open) {
+        var lib = document.querySelector('.library');
+        if (lib && lib.scrollIntoView) lib.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
+    });
+    on('ph-hide', function () {
+      var sec = state.sections[PH.sec];
+      if (!sec) return;
+      sec.hidden = !sec.hidden;
+      afterStructureChange(sec.hidden ? 'Hide section' : 'Show section');
+      toast(sec.hidden ? 'Hidden. It stays in the editor and is left out of the download.' : 'Shown again on the page.');
+      phSync();
+    });
+    on('ph-del', function () {
+      var sec = state.sections[PH.sec];
+      if (!sec) return;
+      if (!window.confirm('Delete the "' + (SCHEMA[sec.type] || {}).label + '" section?')) return;
+      state.sections.splice(PH.sec, 1);
+      PH.sec = Math.max(0, Math.min(PH.sec, state.sections.length - 1));
+      afterStructureChange('Delete section');
+      if (!state.sections.length) phSetView('list'); else phSync();
+    });
+
+    /* the campaign name and the saved state, mirrored into the phone's own head */
+    var status = phEl('status');
+    var mirror = phEl('ph-camp-status');
+    if (status && mirror && window.MutationObserver) {
+      new MutationObserver(function () { mirror.textContent = status.textContent || 'Saved'; })
+        .observe(status, { childList: true, characterData: true, subtree: true });
+    }
+
+    /* crossing the breakpoint: the phone screens only make sense while it is narrow */
+    var mq = window.matchMedia('(max-width:900px)');
+    var onChange = function () {
+      if (mq.matches) {
+        if (!document.body.classList.contains('ph-list') && !document.body.classList.contains('ph-section') &&
+            !document.body.classList.contains('ph-settings') && !document.body.classList.contains('show-preview')) {
+          phSetView('list');
+        }
+      } else {
+        document.body.classList.remove('ph-list', 'ph-section', 'ph-settings', 'ph-reorder', 'ph-library');
+        document.body.classList.remove('show-preview');
+        renderForm();
+        setTimeout(fitPreview, 0);
+      }
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+    else if (mq.addListener) mq.addListener(onChange);
+  }
 
   /* The preview renders at a real device width and is scaled to fit its pane, so the
      page never scrolls sideways inside the editor. Scaling a live render keeps the
@@ -7132,7 +7359,6 @@
       if (!declared && ogUrl) declared = impClean(ogUrl.getAttribute('content'));
       if (/^https?:\/\//i.test(declared)) base = declared;
     }
-    if (base && els.loadBase) els.loadBase.value = base;
     impReport.base = base;
 
     /* every picture and every link address is made absolute here, once, before the reader runs */
@@ -7392,9 +7618,10 @@
   renderPreview();
   pushHistory('Start');
   setStatus('Ready', 'saved');
+  phWire();
+  if (phPhone()) phSetView('list');
 
-  /* small hook so the build can be checked automatically */
-  /* a small, quiet stamp in the bar: build 20261221bi-1042 */
+  /* the build this file is: read by an automated check, never shown on screen */
   document.documentElement.setAttribute('data-build', BUILD_ID);
 
   window.CampaignEditor = {

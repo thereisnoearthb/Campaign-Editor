@@ -3643,6 +3643,19 @@ h1,h2,h3,h4{color:var(--heading)}
 .dp__note.is-bad{color:#8a2f1c}
 .dp__empty{margin:0;padding:1rem 1.1rem;border:1px dashed color-mix(in srgb,var(--accent) 45%,transparent);border-radius:4px;font-size:.92rem;line-height:1.5;color:var(--muted)}
 
+/* On a desktop the words beside the DP are centred on the picture's own height, so the space
+   above them and below them is the same. On a phone the block stacks and nothing here applies. */
+@media (min-width:820px){
+  .dp__side{min-height:min(20rem,78vw);align-content:center}
+  /* the empty status line under the button carries no height on a desktop, so it cannot push
+     the group off the middle; it still grows and shows a message when there is one */
+  .dp__note{min-height:0}
+  /* the second DP carries only a button, so its note hangs under the button rather than
+     sitting in the flow and pushing the button up off the middle */
+  .dp--default .dp__side{position:relative}
+  .dp--default .dp__note{position:absolute;left:0;right:0;top:calc(100% + .5rem);margin:0}
+}
+
 /* A filled button stays filled in every state. The plain .acts__btn:hover rule came after the solid
    variant, so hovering or focusing a solid button won on the fill, turned it near-white and left the
    words the colour of the paper. These come last and carry two classes, so nothing earlier can win. */
@@ -4707,7 +4720,10 @@ h1,h2,h3,h4{color:var(--heading)}
       function download() {
         if (!ready) { say('The campaign photo has not loaded yet. Wait a moment and try again.', true); return; }
         var name = typedName();
-        var fileName = (name ? name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + '-' : '') + slug + '-dp.jpg';
+        /* the second, default DP gets a word of its own in the file name, so pressing both never
+           leaves one download in place of the other */
+        var isDefault = !!(root.closest && root.closest('.dp--default'));
+        var fileName = (name ? name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + '-' : '') + slug + (isDefault ? '-default' : '') + '-dp.jpg';
         function save(url, revoke) {
           /* a save started inside the editor's preview frame is swallowed there, so the frame hands
              the picture to the window that holds it, and the visitor's own page saves as before */
