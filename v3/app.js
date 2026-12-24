@@ -2037,6 +2037,11 @@
       '<span class="lib-card__name">' + esc(name) + '</span>' +
       ((CS.SECTION_ALIAS || {})[type] ? '<span class="lib-card__alias">' + esc(CS.SECTION_ALIAS[type]) + '</span>' : '') +
       '<span class="lib-card__desc">' + esc(desc) + '</span>' +
+      /* the phone shows a plus on the card so it reads as something that adds. It is a cue
+         inside the card, not a control: a tap anywhere on the card, the plus included, adds
+         the block once */
+      '<span class="lib-card__plus" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>' +
       '</button>';
   }
 
@@ -3565,6 +3570,7 @@
   function showLangList(box) {
     var list = langListFor(box);
     if (!list) return;
+    guardListTaps(list);
     var si = Number(box.dataset.si);
     var all = langOptions(state.sections[si]);
     /* on the way in the whole list is offered; once he types, it narrows */
@@ -5909,6 +5915,70 @@
     }
   });
 
+  /* ---------------- scrolling a list never activates it --------------
+     On a phone these lists are scrolled with a finger, and a finger that travels across a row
+     means "move the list", not "pick that row". The guard hangs on the list itself, not on the
+     rows, so it holds for whatever the list renders - tall rows today, small cards tomorrow.
+     A row opens only on a real tap: down and up within 10px of each other, on the same row,
+     with the list not scrolled in between. One tap still opens once. */
+  var TAP_SLOP = 10;
+
+  function guardListTaps(list) {
+    if (!list || list.getAttribute('data-tap-guard')) return;
+    list.setAttribute('data-tap-guard', '1');
+    var downX = 0, downY = 0, downScroll = 0, downTarget = null;
+    var tracking = false, moved = false, movedAtUp = false;
+
+    /* whatever actually scrolls this list: its own box, or the page */
+    function scrollerOf() {
+      var el = list;
+      while (el && el !== document.body) {
+        var cs = window.getComputedStyle(el);
+        if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) return el;
+        el = el.parentElement;
+      }
+      return document.scrollingElement || document.documentElement;
+    }
+
+    list.addEventListener('pointerdown', function (e) {
+      /* a mouse keeps exactly the behaviour it had: a click is a click. The guard is for a
+         finger, where the browser reports a tap and a scroll the same way */
+      if (e.pointerType === 'mouse') { tracking = false; movedAtUp = false; return; }
+      if (e.button !== 0) { tracking = false; movedAtUp = false; return; }
+      tracking = true;
+      moved = false;
+      movedAtUp = false;
+      downX = e.clientX;
+      downY = e.clientY;
+      downTarget = e.target;
+      downScroll = scrollerOf().scrollTop;
+    }, true);
+
+    list.addEventListener('pointermove', function (e) {
+      if (!tracking) return;
+      if (Math.abs(e.clientX - downX) > TAP_SLOP || Math.abs(e.clientY - downY) > TAP_SLOP) moved = true;
+    }, true);
+
+    /* the release ends the gesture: the list having scrolled is a move even when the finger
+       barely travelled, and the click that follows such a gesture is the accident to stop */
+    function release() {
+      if (!tracking) return;
+      tracking = false;
+      if (!moved && Math.abs(scrollerOf().scrollTop - downScroll) > 2) moved = true;
+      movedAtUp = moved;
+    }
+    list.addEventListener('pointerup', release, true);
+    list.addEventListener('pointercancel', function () { if (tracking) { moved = true; release(); } }, true);
+
+    list.addEventListener('click', function (e) {
+      if (!movedAtUp) return;
+      movedAtUp = false;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    }, true);
+  }
+
   /* ---------------- palette ---------------- */
 
   /* A click has no drop position, so it goes right after the block that is open in the
@@ -5989,6 +6059,9 @@
   els.palette.addEventListener('pointerdown', function (e) {
     var card = e.target.closest('button[data-add]');
     if (!card) return;
+    /* a finger that travels on a phone is scrolling the library, not carrying a card into the
+       page: dragging a card into place stays a mouse gesture, and a tap is what adds on a phone */
+    if (e.pointerType === 'touch') return;
     var type = card.dataset.add;
     var variant = card.dataset.layout;
     var ghost = null;
@@ -7620,6 +7693,12 @@
   setStatus('Ready', 'saved');
   phWire();
   if (phPhone()) phSetView('list');
+
+  /* the lists a finger scrolls: the block library, the page's sections, the import sheet and a
+     language dropdown. Each one ignores a click that was really a drag. */
+  guardListTaps(els.palette);
+  guardListTaps(els.sections);
+  guardListTaps(document.querySelector('.loadmodal__box'));
 
   /* the build this file is: read by an automated check, never shown on screen */
   document.documentElement.setAttribute('data-build', BUILD_ID);
