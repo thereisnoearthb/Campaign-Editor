@@ -4722,6 +4722,16 @@ h1,h2,h3,h4{color:var(--heading)}
       function download() {
         if (!ready) { say('The campaign photo has not loaded yet. Wait a moment and try again.', true); return; }
         var name = typedName();
+        /* The DP with a name on it needs a name. An empty box, or one holding only spaces, stops
+           here: nothing is drawn or saved, the block's own note line says what is missing, and the
+           cursor goes back into the box. Typing anything clears the line again. The default DP has
+           no name box at all, so it is never asked and keeps saving with no name on it. */
+        if (input && !name) {
+          say('Put your name in the box first, then press the button again.', true);
+          input.setAttribute('aria-invalid', 'true');
+          try { input.focus(); } catch (focusErr) { }
+          return;
+        }
         /* the second, default DP gets a word of its own in the file name, so pressing both never
            leaves one download in place of the other */
         var isDefault = !!(root.closest && root.closest('.dp--default'));
@@ -4768,7 +4778,7 @@ h1,h2,h3,h4{color:var(--heading)}
       base.onerror = function () { say('The campaign photo could not be loaded, so the DP cannot be built here.', true); };
       var source = root.getAttribute('data-dp-photo') || '';
       if (source) base.src = source;
-      if (input) input.addEventListener('input', function () { say(''); draw(); });
+      if (input) input.addEventListener('input', function () { say(''); input.removeAttribute('aria-invalid'); draw(); });
       if (button) button.addEventListener('click', download);
       if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
         document.fonts.ready.then(function () { if (ready) draw(); });
