@@ -775,7 +775,7 @@ select.input,select.mini__select{
 .danger__confirm{margin-top:var(--panel-tight);padding:var(--panel-inner);border:1px solid var(--danger);border-radius:8px;background:#fbeeea}
 .danger__text{margin:0 0 var(--panel-tight);color:var(--danger);font-size:.92em;line-height:1.45}
 .danger__acts{display:flex;flex-wrap:wrap;gap:var(--panel-tight)}
-#editor{--panel-inner:.75rem;--panel-tight:.625rem;--panel-normal:1.5rem;--panel-section:2.25rem;
+#editor{--panel-inner:.75rem;--panel-tight:.5rem;--panel-normal:1.25rem;--panel-section:2rem;
   /* one height for every single-line control in the panel: a small box beside a field is never
      shorter or taller than the field it sits next to */
   --ctl-h:2.9375rem}
@@ -908,3 +908,161 @@ select.input,select.mini__select{
 .imprep__more{display:block;font-size:.74rem;color:#6b6357;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .loadmodal__base{margin:.2rem 0 .9rem;text-align:left}
 .loadmodal__base .field__hint{margin:.3rem 0 0}
+
+/* ================= spacing rhythm =================
+   One scale for the whole editor, so a title, a label, a control and its hint always sit at the
+   same distances. Nothing here changes a colour, a size or a corner: it only sets the air. */
+.field{margin-top:1.15rem}
+.field__label{margin-bottom:.4rem}
+.field__label{margin-top:1.15rem}
+.field__hint{margin-top:.45rem}
+.field__status{margin-top:.45rem}
+.sec__body{padding-top:1.25rem}
+.sec__body > *:first-child{margin-top:0}
+.group__head{margin-bottom:1.25rem}
+.group__title{margin-bottom:.4rem}
+.photo-add{margin-top:.6rem}
+.photo-row__actions{margin-top:.1rem}
+
+/* ================= the phone: three screens ================= */
+.ph-top,.ph-camp,.ph-sectitle,.ph-secfoot,.ph-add,.ph-reorder{display:none}
+
+@media (max-width:900px){
+  .panel--form{padding:0 0 6.5rem}
+
+  /* the bar above one section, and above settings */
+  .ph-top{display:none;position:sticky;top:0;z-index:14;align-items:center;min-height:56px;padding:.2rem .55rem;background:var(--panel);border-bottom:1px solid var(--rule)}
+  body.ph-section .ph-top,body.ph-settings .ph-top{display:flex}
+  .ph-back{display:inline-flex;align-items:center;gap:.3rem;min-height:44px;padding:0 .75rem 0 .35rem;border:0;border-radius:8px;background:none;font-family:inherit;font-size:.95rem;font-weight:500;color:var(--ink);cursor:pointer}
+  .ph-back:active{background:rgba(34,30,25,.06)}
+  .ph-back svg{flex:none}
+
+  /* the list screen's head */
+  .ph-camp{display:none;padding:1.15rem 1rem .1rem}
+  body.ph-list .ph-camp{display:block}
+  .ph-camp__name{margin:0;font-family:var(--serif);font-size:1.45rem;line-height:1.22;letter-spacing:-.012em;font-weight:600;overflow-wrap:anywhere}
+  .ph-camp__meta{display:flex;align-items:center;gap:.4rem;margin:.45rem 0 0;font-size:.79rem;color:var(--muted)}
+  .ph-camp__dot{width:6px;height:6px;border-radius:50%;background:var(--ok);display:block;flex:none}
+
+  /* the section screen's title */
+  .ph-sectitle{display:none;padding:1.05rem 1rem .1rem}
+  body.ph-section .ph-sectitle{display:block}
+  .ph-sectitle__name{margin:0;font-family:var(--serif);font-size:1.42rem;line-height:1.2;letter-spacing:-.012em;font-weight:600;overflow-wrap:anywhere}
+  .ph-sectitle__meta{margin:.35rem 0 0;font-size:.78rem;color:var(--muted)}
+
+  body.ph-list .settings,body.ph-section .settings,body.ph-section .ph-head,body.ph-section .library,body.ph-section .ph-add{display:none}
+  body.ph-settings .ph-camp,body.ph-settings .ph-head,body.ph-settings .sections,body.ph-settings .ph-add,body.ph-settings .ph-secfoot,body.ph-settings .library{display:none}
+
+  /* --- list screen --- */
+  body.ph-list .ph-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:1.45rem 1rem 0;margin:0}
+  body.ph-list .ph-head .group__hint{display:none}
+  body.ph-list .ph-head .group__title{font-size:1.12rem;margin:0}
+  body.ph-list .ph-reorder{display:inline-flex;align-items:center;min-height:44px;padding:0 .8rem;border:1px solid var(--rule-strong);border-radius:8px;background:var(--panel);font-family:inherit;font-size:.86rem;font-weight:500;color:var(--ink);cursor:pointer}
+  body.ph-moving .ph-reorder{background:var(--ink);border-color:var(--ink);color:#fff}
+
+  body.ph-list .sections{counter-reset:secnum;margin-top:1.15rem;border-top:1px solid var(--rule)}
+  body.ph-list .sec{border:0;border-bottom:1px solid var(--rule);border-radius:0;background:var(--panel);padding:0}
+  body.ph-list .sec__head{display:flex;align-items:center;gap:.7rem;min-height:66px;padding:.5rem 1rem}
+  body.ph-list .sec__head::before{counter-increment:secnum;content:counter(secnum);flex:none;width:1.15rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
+  body.ph-list .sec__handle{display:none}
+  body.ph-list .sec__body{display:none}
+  body.ph-list .sec__toggle{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;column-gap:.6rem;align-items:center;padding:0;gap:0}
+  body.ph-list .sec__title{grid-column:1;grid-row:1;display:block}
+  body.ph-list .sec__name{display:block;font-size:1.02rem;line-height:1.25;overflow-wrap:anywhere}
+  body.ph-list .sec__alias{display:none}
+  body.ph-list .sec__summary{grid-column:1;grid-row:2;display:block;margin-top:.12rem;font-size:.79rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.ph-list .sec__chev{grid-column:2;grid-row:1 / span 2;align-self:center;margin-left:0}
+  body.ph-list .sec__tools{display:none}
+  body.ph-list .sec.is-hidden{background:repeating-linear-gradient(135deg,rgba(34,30,25,.045) 0 6px,transparent 6px 12px)}
+  body.ph-list .sec.is-hidden .sec__name{color:var(--muted)}
+  body.ph-list .sec.is-hidden .sec__head::after{content:"Hidden";flex:none;order:2;font-size:.6rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);border:1px solid var(--rule-strong);border-radius:999px;padding:.14rem .42rem}
+  body.ph-list .ph-add{display:flex;align-items:center;gap:.55rem;width:100%;min-height:58px;padding:0 1rem;border:0;border-bottom:1px solid var(--rule);background:transparent;color:var(--accent);font-family:inherit;font-size:.92rem;font-weight:600;text-align:left;cursor:pointer}
+  body.ph-list .library{display:none}
+  body.ph-list.ph-library .library{display:block;padding:1rem}
+  body.ph-list.ph-library .library__grid{grid-template-columns:1fr}
+
+  /* --- reorder mode --- */
+  body.ph-moving .sec__toggle{pointer-events:none}
+  body.ph-moving .sec__chev{display:none}
+  body.ph-moving .sec__summary{display:none}
+  body.ph-moving .sec__head::after{display:none}
+  body.ph-moving .sec__tools{display:flex;gap:.4rem;opacity:1;flex:none}
+  body.ph-moving .sec__tools .icon{width:44px;height:44px;min-height:44px;display:grid;place-items:center;border:1px solid var(--rule-strong);border-radius:8px;background:var(--panel);color:var(--ink);font-size:1rem}
+  body.ph-moving .sec__tools .icon[disabled]{opacity:.28}
+  body.ph-moving .sec__tools [data-act="dup"],body.ph-moving .sec__tools [data-act="hide"],body.ph-moving .sec__tools [data-act="del"]{display:none}
+
+  /* --- one section, full screen --- */
+  body.ph-section .sections{margin:0;border:0}
+  body.ph-section .sec{display:none}
+  body.ph-section .sec.is-phopen{display:block;border:0;border-radius:0;background:transparent;padding:0}
+  body.ph-section .sec.is-phopen .sec__head{display:none}
+  /* the same air under the title line whatever the first thing in the block is: a body whose
+     folded flag is still on it never matches #editor's padding rule, so it is set here */
+  body.ph-section #editor .sec.is-phopen .sec__body{display:block;padding:1.25rem 1rem 1rem}
+  /* the open section's fields always show, even if a redraw left the folded flag on its body */
+  body.ph-section #editor .sec.is-phopen .sec__body[hidden]{display:block !important}
+  body.ph-section #editor .sec.is-phopen .sec__body > *:first-child{margin-top:0}
+  body.ph-section .field{margin-top:1.2rem}
+  body.ph-section .field__label{font-size:.71rem;letter-spacing:.055em}
+  body.ph-section .input,body.ph-section select.input,body.ph-section .textarea{min-height:48px;font-size:1rem;padding:.7rem .75rem}
+  body.ph-section .textarea{min-height:92px}
+  body.ph-section .textarea--code{min-height:170px;font-size:.8rem}
+  body.ph-section .input--sm{min-height:44px}
+  body.ph-section .ph-secfoot:not([hidden]){display:block;margin:1.6rem 1rem 0;border-top:1px solid var(--rule)}
+  .ph-row{display:flex;align-items:center;gap:.55rem;width:100%;min-height:52px;padding:0 .1rem;border:0;border-bottom:1px solid var(--rule);background:none;font-family:inherit;font-size:.92rem;color:var(--muted);text-align:left;cursor:pointer}
+  .ph-row[hidden]{display:none}
+  .ph-row--danger{color:var(--danger)}
+
+  /* --- settings, full screen --- */
+  body.ph-settings .settings{display:block;border-top:0;margin:0;padding:0}
+  body.ph-settings .settings__toggle{display:none}
+  body.ph-settings .settings__body,body.ph-settings .settings:not([open]) > .settings__body{display:block;padding:0 1rem 1.5rem}
+  body.ph-settings .group{margin-top:1.5rem}
+  body.ph-settings .themes{grid-template-columns:1fr 1fr;gap:.5rem}
+  body.ph-settings .theme{min-height:52px}
+
+  /* --- the bar at the bottom --- */
+  .ph-btn{display:none;align-items:center;justify-content:center;gap:.45rem;flex:1;min-height:48px;padding:0 1rem;border:1px solid transparent;border-radius:8px;font-family:inherit;font-size:.95rem;font-weight:500;color:inherit;background:none;cursor:pointer;white-space:nowrap}
+  .ph-btn--ghost{border-color:var(--rule-strong);background:var(--panel)}
+  .ph-btn--primary{background:var(--accent);color:#fff;font-weight:600}
+  .ph-btn svg{flex:none}
+  body.ph-list .ph-btn--list,body.ph-section .ph-btn--section,body.show-preview .ph-btn--preview{display:inline-flex}
+  body.ph-list #ph-settings{flex:0 0 auto;min-width:112px}
+
+  /* --- the page, with the bar floating over it --- */
+  body.show-preview .phone-switch{left:.6rem;right:.6rem;bottom:.6rem;padding:.5rem;border:1px solid var(--rule-strong);border-radius:8px;background:var(--panel);box-shadow:none;z-index:30}
+  body.show-preview .preview-stage{padding:0 0 120px}
+
+  /* the bar says which section the page is showing */
+  .ph-where{flex:1 0 100%;margin:0 0 .45rem;padding-left:.15rem;font-size:.71rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ph-where[hidden]{display:none}
+  body.show-preview .phone-switch{flex-wrap:wrap}
+
+  /* a message never lands on the bar: it sits just above it */
+  .toast{top:calc(3.6rem + env(safe-area-inset-top,0px));bottom:auto;max-width:calc(100vw - 1.6rem)}
+}
+
+@media (max-width:900px){
+  /* the list owns the top of the screen: no group padding, no border above the sections */
+  body.ph-list #editor .group,body.ph-section #editor .group{margin-block-start:0;padding-block-start:0;border-top:0;margin-top:0;padding-top:0}
+  body.ph-list .sec__toggle .sec__chev{transform:rotate(-45deg)}
+  body.ph-section .sec__toggle .sec__chev{transform:rotate(-45deg)}
+  /* the bottom bar carries the preview, so the top bar does not repeat it */
+  #btn-preview-tab{display:none}
+  .topbar__actions{justify-content:space-between}
+}
+
+@media (max-width:900px){
+  /* one row of chrome, and only the section bar stays put */
+  .topbar{position:static}
+}
+@media (max-width:520px){
+  .topbar{flex-wrap:nowrap}
+  .topbar__name{display:none}
+  .topbar__brand{flex:0 0 auto}
+  .topbar__actions{flex:1 1 auto;justify-content:flex-end}
+}
+@media (max-width:900px){
+  .ph-stylewrap{margin-top:1.9rem;padding-top:1.2rem;border-top:1px solid var(--rule)}
+  .ph-stylehead{margin:0 0 .9rem;font-family:var(--serif);font-size:1rem;font-weight:600;color:var(--muted)}
+}
