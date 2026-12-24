@@ -291,8 +291,8 @@
             { v: 'link', label: 'Plain link' }
           ] },
           { k: 'icon', label: 'Icon on the button', type: 'icon', tr: false, hint: 'A mark to match the button. Optional.' },
-          { k: 'title', label: 'Headline', type: 'text', hint: 'The line above the button: Send an email. Leave it empty and it uses the button text, so a section written before this field existed reads exactly as it did.' },
-          { k: 'label', label: 'Button text', type: 'text', hint: 'The words on the button, which can be different from the headline: Email the Director, Sign the petition. Leave it empty and the button uses the headline.' },
+          { k: 'title', label: 'Headline above the button', type: 'text', hint: 'The line the visitor reads first: Send an email. It is its own field, so it can say something different from the button. Leave it empty and the row shows only the button.' },
+          { k: 'label', label: 'Text on the button', type: 'text', hint: 'The words on the button, which can be different from the headline: Email the Director, Sign the petition. Leave it empty and the button uses the headline.' },
           { k: 'page', label: 'The mail page', type: 'pagefile', when: 'mail', hint: 'Upload mail.html. It travels inside the export at the root, so the button finds it once the folder is on the campaign site.' },
           { k: 'page', label: 'The tweets page', type: 'pagefile', when: 'tweet', hint: 'Upload tweets.html. It travels inside the export at the root.' },
           { k: 'url', label: 'Or paste the address', type: 'text', tr: false, when: 'mail', hint: 'For a page you already host. An uploaded page above is used instead when there is one, and a pasted address is never packed.' },
@@ -3919,6 +3919,16 @@
     else {
       var item = (section[secondListKey(section, k)] || [])[Number(ii)];
       if (item) {
+        /* the headline and the button text are two separate fields. An item written before the
+           headline existed has no title key, so the page shows its button text as the headline;
+           the first time either one is edited the other keeps the words it was showing, so the
+           two never move together again. */
+        if (k === 'label' || k === 'title') {
+          var other = k === 'label' ? 'title' : 'label';
+          if (!Object.prototype.hasOwnProperty.call(item, other)) {
+            item[other] = String(item[k] == null ? '' : item[k]);
+          }
+        }
         item[k] = value;
       }
     }
@@ -5149,7 +5159,8 @@
         { name: 'index.html', data: site.html },
         { name: 'style.css', data: site.css },
         { name: 'script.js', data: site.js },
-        { name: 'README.md', data: CS.buildReadme(state) },
+        /* no README in the folder: its words live in the campaign Doc, and the folder is only
+           the site. The font licence it used to carry is in the same Doc. */
         { name: 'campaign-project.json', data: JSON.stringify(state, null, 2) }
       ];
       /* an uploaded mail or tweets page rides along at the root, so its own name resolves */
@@ -5322,7 +5333,7 @@
       download(result.blob, result.filename);
       var kb = Math.round(result.size / 1024);
       setStatus('Downloaded', 'saved');
-      toast('Downloaded ' + result.filename + ' (' + kb + ' KB, ' + result.fileCount + ' files). Unzip it and follow the README.');
+      toast('Downloaded ' + result.filename + ' (' + kb + ' KB, ' + result.fileCount + ' files). Unzip it and open index.html.');
       if (result.files) noteForDownload(result.files);
     }).catch(function (err) {
       setStatus('Export failed', 'error');
