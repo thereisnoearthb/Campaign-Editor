@@ -616,7 +616,19 @@
   function isState(s) {
     return !!s && typeof s === 'object' && Array.isArray(s.sections) &&
       !!s.campaign && typeof s.campaign === 'object' &&
-      s.sections.every(function (x) { return x && typeof x === 'object' && (x.type === 'footer' || SCHEMA[x.type]); });
+      s.sections.every(function (x) { return x && typeof x === 'object' && typeof x.type === 'string'; });
+  }
+
+  /* a block of a type this version does not know is dropped, not fatal: the rest of the file loads and
+     he is told how many were skipped. */
+  function dropUnknown(s) {
+    if (!s || !Array.isArray(s.sections)) return 0;
+    var unknown = s.sections.filter(function (x) {
+      return x && typeof x === 'object' && x.type && x.type !== 'header' && x.type !== 'footer' && !SCHEMA[x.type];
+    });
+    if (!unknown.length) return 0;
+    s.sections = s.sections.filter(function (x) { return unknown.indexOf(x) < 0; });
+    return unknown.length;
   }
 
   function slug(name) {
@@ -803,9 +815,9 @@
     s.languageDetails = CS.languageEntries(s).map(function (d) { return {id:d.id,name:d.name,short:d.short,folder:d.folder}; });
     if (!Object.prototype.hasOwnProperty.call(s.campaign, 'footerText')) s.campaign.footerText = CS.footerText(s);
     var oldFooter = (s.sections || []).find(function (sec) { return sec.type === 'footer' && !sec.hidden; });
-    if (oldFooter && oldFooter.tr && oldFooter.tr.movement) {
+    if (oldFooter && oldFooter.tr && (oldFooter.tr.movement || oldFooter.tr.text)) {
       s.campaign.tr = s.campaign.tr || {};
-      if (!s.campaign.tr.footerText) s.campaign.tr.footerText = oldFooter.tr.movement;
+      if (!s.campaign.tr.footerText) s.campaign.tr.footerText = oldFooter.tr.movement || oldFooter.tr.text;
     }
     s.sections = (s.sections || []).filter(function (sec) { return !sec || sec.type !== 'footer'; });
     s.sections.forEach(function (sec) {
@@ -5373,6 +5385,8 @@
     try { parsed = JSON.parse(String(text)); }
     catch (e) { throw new Error('That file is not a project file. Load the project file or the zip that Download site gives you.'); }
     if (!isState(parsed)) throw new Error('That is not a campaign project file.');
+    var skipped = dropUnknown(parsed);
+    if (skipped) impNote('Read ' + (name || 'that project') + ': ' + skipped + (skipped === 1 ? ' block of a type this version does not know was skipped.' : ' blocks of a type this version does not know were skipped.'));
     var secs = (parsed.sections || []).filter(function (x) { return x && x.type !== 'header' && x.type !== 'footer'; });
     if (!secs.length || !state.sections.length) { applyProjectText(text); return; }
     pendingProject = { text: String(text) };
@@ -5390,6 +5404,7 @@
     try { parsed = JSON.parse(String(text)); }
     catch (e) { throw new Error('That file is not a project file. Load the project file or the zip that Download site gives you.'); }
     if (!isState(parsed)) throw new Error('That is not a campaign project file.');
+    var skipped = dropUnknown(parsed);
     state = normalize(parsed);
     collapsed = new WeakSet();
     foldedItems = {};
@@ -5398,7 +5413,7 @@
     renderForm();
     renderPreview();
     save();
-    toast('Project loaded.');
+    toast(skipped ? 'Project loaded. ' + skipped + (skipped === 1 ? ' block of a type this version does not know was skipped.' : ' blocks of a type this version does not know were skipped.') : 'Project loaded.');
     setStatus('Project loaded', 'saved');
     closeLoad();
   }
