@@ -3586,9 +3586,8 @@ span.btn{cursor:default}
   .site-bar.is-menu .bar-menu__bars::after{top:0;transform:rotate(-45deg)}
   .site-bar__nav{display:none}
   .site-bar.is-menu .site-bar__nav{display:flex;position:absolute;left:0;right:0;top:100%;flex-direction:column;align-items:flex-start;gap:.45rem;padding:.5rem clamp(1.25rem,5vw,3rem) .8rem;background:var(--paper);border-bottom:1px solid var(--rule);box-shadow:0 14px 20px -20px rgba(0,0,0,.55);font-size:var(--step-0)}
-  /* with no script the button cannot work, so the words stay as a second row instead */
-  html.no-js .bar-menu__btn{display:none}
-  html.no-js .site-bar__nav{display:flex;position:static;flex-direction:row;flex-wrap:wrap;padding:0;border:0;box-shadow:none;font-size:var(--step--1)}
+  /* the phone bar is the same in every state: the brand and the Menu button. The words live
+     behind the button only, so no row of links is drawn at this width, with or without script. */
 }
 /* on a phone the header button is dropped: the hero and the Take action link in the
    menu both carry it, so keeping it here only duplicates them */
@@ -5338,11 +5337,12 @@ h1,h2,h3,h4{color:var(--heading)}
       '<!DOCTYPE html>',
       '<html lang="' + esc(entry.code) + '" class="no-js">',
       '<head>',
-      /* The no-js marker comes off here, inline, before the stylesheet is applied: the fallback row
-         the stylesheet draws for a page without JavaScript would otherwise paint for as long as the
-         deferred script takes to arrive. With JavaScript off this line never runs, the marker stays,
-         and the fallback is exactly as it was. */
-      '<script>document.documentElement.className=document.documentElement.className.replace(/\\bno-js\\b/g,"").replace(/\\s+/g," ").trim();</script>',
+      /* The no-js marker comes off here, inline, before anything paints. Several blocks further down
+         the page change shape for a page without JavaScript, and the marker must not stay on while the
+         deferred script waits its turn. data-cfasync="false" keeps Cloudflare's Rocket Loader from
+         holding this line back until after load, which is what made those blocks flash on first paint.
+         With JavaScript off the line never runs and those blocks keep their no-script form. */
+      '<script data-cfasync="false">document.documentElement.className=document.documentElement.className.replace(/\\bno-js\\b/g,"").replace(/\\s+/g," ").trim();</script>',
       '<meta charset="utf-8">',
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
       '<title>' + esc(title) + '</title>',
