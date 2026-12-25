@@ -3729,6 +3729,63 @@ h1,h2,h3,h4{color:var(--heading)}
     });
     var doc = document.documentElement;
     doc.classList.remove('no-js');
+    /* a link to a section has to survive a reload, and a reload is where the browser is least
+       reliable: it puts back the pixel offset it happens to remember, or nothing at all, and an
+       offset it does remember can point at different words once the fonts and pictures above the
+       section have finished loading. So the page takes the section to the top itself, once the
+       layout has settled, and stops the moment the visitor scrolls or taps anything. */
+    var hashId = function () {
+      var raw = window.location.hash || '';
+      if (raw.length < 2) return '';
+      var id = raw.slice(1);
+      try { id = decodeURIComponent(id); } catch (e) { }
+      return id;
+    };
+    var startHashLanding = function () {
+      var el = document.getElementById(hashId());
+      if (!el) return;
+      /* the offset the browser remembers must not land on top of this */
+      var hadRestore = false;
+      try { if ('scrollRestoration' in history) { history.scrollRestoration = 'manual'; hadRestore = true; } } catch (e) { hadRestore = false; }
+      var landing = true;
+      var landOnHash = function () {
+        if (!landing) return;
+        var at = window.pageYOffset || doc.scrollTop || 0;
+        var top = el.getBoundingClientRect().top + at;
+        var gap = 0;
+        try { gap = parseFloat(window.getComputedStyle(el).scrollMarginTop) || 0; } catch (e2) { gap = 0; }
+        var y = Math.max(0, Math.round(top - gap));
+        if (Math.abs(at - y) < 2) return;
+        var was = doc.style.scrollBehavior;
+        doc.style.scrollBehavior = 'auto';
+        try { window.scrollTo(0, y); } catch (e3) { }
+        doc.style.scrollBehavior = was;
+      };
+      var stopLanding = function () {
+        if (!landing) return;
+        landing = false;
+        if (hadRestore) { try { history.scrollRestoration = 'auto'; } catch (e4) { } }
+      };
+      landOnHash();
+      if (document.fonts && document.fonts.ready && document.fonts.ready.then) document.fonts.ready.then(landOnHash);
+      if (document.readyState === 'complete') {
+        setTimeout(landOnHash, 60);
+        setTimeout(landOnHash, 400);
+      } else {
+        window.addEventListener('load', function () {
+          landOnHash();
+          setTimeout(landOnHash, 200);
+          setTimeout(landOnHash, 800);
+        });
+      }
+      window.addEventListener('wheel', stopLanding, { passive: true });
+      window.addEventListener('touchstart', stopLanding, { passive: true });
+      window.addEventListener('pointerdown', stopLanding, { passive: true });
+      window.addEventListener('keydown', stopLanding);
+      setTimeout(stopLanding, 3000);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startHashLanding);
+    else startHashLanding();
 
     /* a browser without declarative shadow DOM leaves a code block's template inert, so the block's
        own HTML is moved into the element instead: the content shows, with its style applied to the
