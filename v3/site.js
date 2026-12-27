@@ -3002,7 +3002,7 @@ section[data-tone="paper"],section[data-tone="accent"],section.cta{padding-block
 /* a year that is a link says so. The year is already the accent colour, so colour alone would not
    tell it apart from a plain one: a hairline under it does, and it is drawn thin and close to the
    words so the year still reads as the year. An unlinked year draws nothing extra. */
-.timeline__when a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
+.timeline__when a{color:inherit;text-decoration:none;text-decoration-thickness:1px;text-underline-offset:.22em}
 .timeline__when a:hover,.timeline__when a:focus-visible{text-decoration-thickness:2px}
 .timeline__title{font-size:var(--step-1);margin:.25rem 0 .35rem}
 .timeline__text{color:var(--muted);margin:0;max-width:58ch}
