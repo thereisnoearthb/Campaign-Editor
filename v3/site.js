@@ -1435,7 +1435,7 @@
     out.push('    <ol class="timeline">');
     items.forEach(function (o) {
       out.push('      <li>' +
-        (o.i.when ? '<span class="timeline__when"' + T(pre, 'items.' + o.n + '.when') + '>' + esc(o.i.when) + '</span>' : '') +
+        (o.i.when ? '<span class="timeline__when"' + T(pre, 'items.' + o.n + '.when') + '>' + rich(o.i.when) + '</span>' : '') +
         (o.i.title ? '<h3 class="timeline__title"' + T(pre, 'items.' + o.n + '.title') + '>' + rich(o.i.title) + '</h3>' : '') +
         (o.i.text ? '<p class="timeline__text"' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</p>' : '') +
         '</li>');
@@ -2999,6 +2999,11 @@ section[data-tone="paper"],section[data-tone="accent"],section.cta{padding-block
 .timeline li::after{content:"";position:absolute;left:calc(-1.4rem - .5px);top:calc(.5rem + 3.5px);bottom:calc(-.5rem - 3.5px);width:1px;background:linear-gradient(to bottom,var(--accent) 0,var(--accent) calc(var(--tl-fill,1) * 100%),var(--rule) calc(var(--tl-fill,1) * 100%),var(--rule) 100%)}
 .timeline li:last-child::after{content:none}
 .timeline__when{display:block;font-size:var(--step-0);font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+/* a year that is a link says so. The year is already the accent colour, so colour alone would not
+   tell it apart from a plain one: a hairline under it does, and it is drawn thin and close to the
+   words so the year still reads as the year. An unlinked year draws nothing extra. */
+.timeline__when a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
+.timeline__when a:hover,.timeline__when a:focus-visible{text-decoration-thickness:2px}
 .timeline__title{font-size:var(--step-1);margin:.25rem 0 .35rem}
 .timeline__text{color:var(--muted);margin:0;max-width:58ch}
 /* stage sequence: a chain of segments over a contents list, an accordion on a phone */
