@@ -5389,6 +5389,24 @@ h1,h2,h3,h4{color:var(--heading)}
       '}catch(e){}}' +
       'setTimeout(go,0);setTimeout(go,250);setTimeout(go,800);setTimeout(go,1800);' +
       '})();<\/script>';
+    /* A preview opened in a tab of its own has no editor around it. The tab's first page is written
+       by preview.html, and that page loses its own listener the moment the new document is written,
+       so the page carries both halves of the bridge itself: a language click in the header goes back
+       to the editor, and a page the editor sends next is written into this tab in place, which keeps
+       the tab's own address. Inside the editor's frame neither is needed: the editor writes the
+       frame and handles its clicks, and a page published from the download keeps ordinary links. */
+    var inlineLangRelay = '<script>(function(){' +
+      'if(window.parent!==window)return;' +
+      'window.addEventListener("message",function(e){' +
+      'if(e.origin!==location.origin||!e.data||!e.data.pvHtml)return;' +
+      'document.open();document.write(e.data.pvHtml);document.close();' +
+      '});' +
+      'document.addEventListener("click",function(e){' +
+      'var t=e.target,a=t&&t.closest?t.closest("[data-ce-lang]"):null;if(!a)return;' +
+      'e.preventDefault();' +
+      'try{var h=window.opener;if(h&&h!==window)h.postMessage({pvLang:a.getAttribute("data-ce-lang")},location.origin);}catch(err){}' +
+      '},true);' +
+      '})();<\/script>';
 
     var head = [
       '<!DOCTYPE html>',
@@ -5444,6 +5462,7 @@ h1,h2,h3,h4{color:var(--heading)}
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>' +
       '</button>',
       (PREVIEW ? '<script>window.__cePreview=1;</script>' : '') +
+      (inline && PREVIEW ? inlineLangRelay : '') +
       /* the Instagram block: their renderer once for the page, then the Load more button */
       (needsInstagram(state) ? '<script async src="https://www.instagram.com/embed.js"></script>' : '') +
       (hasMoreInstagram(state) ? '<script>\n' + IG_JS + '</script>' : '') +
