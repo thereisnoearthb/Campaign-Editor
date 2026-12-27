@@ -3240,8 +3240,9 @@
       if (!t || !t.closest) return;
       if (t.closest('.ce-bar, .ce-grip, .ce-tools, .ce-note')) return;
       /* controls that change what the page shows, rather than where it goes, keep working: the
-         stage tabs, the deck's Next, the toggle, the voice switch, a details summary */
-      if (t.closest('[data-scards-next], .stage-tab, [data-toggle], .voice-nav, summary, [data-ce-jump], [data-ce-photo], a[data-video]')) return;
+         stage tabs, the deck's Next, the toggle, the voice switch, a details summary, the header's
+         language menu */
+      if (t.closest('[data-scards-next], .stage-tab, [data-toggle], .voice-nav, summary, .locale-switch, [data-ce-jump], [data-ce-photo], a[data-video]')) return;
       /* actions that do their work on the page, with nothing to navigate to, keep working: the DP
          download and the copy-link button */
       if (t.closest('.dp__dl, [data-copy]')) return;
@@ -3265,6 +3266,13 @@
          button starts the player in place, and the preview must not also walk off to YouTube */
       if (e.defaultPrevented) return;
       var t = e.target;
+      /* the language menu is the campaign's own control, not a link into the section's settings: the
+         summary opens it, and a language there switches the page being edited */
+      if (t && t.closest && t.closest('.locale-switch')) {
+        var langPick = t.closest('[data-ce-lang]');
+        if (langPick) { e.preventDefault(); setEditLanguage(langPick.getAttribute('data-ce-lang')); }
+        return;
+      }
       var foot = t.closest ? t.closest('.page-foot') : null;
       if (foot) { e.preventDefault(); openFooterSetting(); return; }
       var langGo = t.closest && t.closest('[data-ce-lang]');
@@ -6424,6 +6432,12 @@
          is opened before any of that, in the click itself, or the browser treats it as a pop-up. */
       var html = '';
       var asked = false;
+      var iconNow = '';
+      /* the page is written in whichever language the tab asks for: the one being edited here when
+         the tab opens, then whichever language is picked in the tab's own header */
+      var buildPage = function (language) {
+        return CS.buildSite(state, { inline: true, preview: true, language: language || editLang, imageMap: previewImages(), icon: iconNow }).html;
+      };
       var send = function () {
         if (!asked || !html) return;
         try { win.postMessage({ pvHtml: html }, location.origin); } catch (err) {}
@@ -6433,11 +6447,23 @@
         asked = true;
         send();
       };
+      /* The tab's header carries the campaign's language menu. The page there has no editor around
+         it, so the click comes back here and the page is written again in the chosen language; the
+         language being edited in this window is left as it was. */
+      var switchLanguage = function (e) {
+        if (e.source !== win || !e.data || !e.data.pvLang) return;
+        if (!win || win.closed) { window.removeEventListener('message', switchLanguage); return; }
+        if (!state.languages || state.languages.indexOf(e.data.pvLang) < 0) return;
+        html = buildPage(e.data.pvLang);
+        send();
+      };
       window.addEventListener('message', deliver);
+      window.addEventListener('message', switchLanguage);
       setTimeout(function () { window.removeEventListener('message', deliver); }, 60000);
       previewIcon().then(function (icon) { return icon; }, function () { return ''; }).then(function (icon) {
         if (!win || win.closed) return;
-        html = CS.buildSite(state, { inline: true, preview: true, language: editLang, hideSwitcher: true, imageMap: previewImages(), icon: icon }).html;
+        iconNow = icon || '';
+        html = buildPage(editLang);
         send();
       });
       toast('Opened in a new tab. Resize the window to check the phone and desktop widths.');
