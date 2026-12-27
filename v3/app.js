@@ -465,7 +465,10 @@
           { k: 'noteUrl', label: 'Link address', type: 'text', tr: false }
         ],
         fields: [
-          { k: 'when', label: 'Date or label', type: 'text', hint: 'A year, a date, or a short word like "Since then". Sits on the rule.' },
+          /* the year takes a link, the same way the note under it does: the words stay the same,
+             only the ones he selects are wrapped in an address */
+          { k: 'when', label: 'Date or label', type: 'text', rich: true,
+            hint: 'A year, a date, or a short word like "Since then". Sits on the rule. Select a word to make it a link.' },
           { k: 'title', label: 'Heading (optional)', type: 'text' },
           { k: 'text', label: 'Note', type: 'textarea', rows: 3 }
         ]
@@ -1376,7 +1379,7 @@
       return '<div class="field">' + label +
         '<div class="rte rte--one textarea" id="' + id + '" contenteditable="true" role="textbox" spellcheck="true" data-one-line="1"' + data + '>' +
         (value ? CS.rich(value) : '') + '</div>' +
-        '<p class="field__hint field__hint--rich">Select a word and press B or I.</p>' +
+        '<p class="field__hint field__hint--rich">' + (f.nolink ? 'Select a word and press B or I.' : 'Select a word to make it bold, italic or a link.') + '</p>' +
         hint + '</div>';
     }
     if (f.type === 'textarea' && f.rich) {
