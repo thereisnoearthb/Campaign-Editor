@@ -2156,7 +2156,7 @@
 
   /* a numbered list of asks: 01, 02, 03 down the page, each with a heading and a sentence */
   function numberedHtml(s, inline, imageMap, pre, accent) {
-    var items = rowsOf(s, function (i) { return oneLine(i.title) || oneLine(i.text); });
+    var items = rowsOf(s, function (i) { return oneLine(i.title) || oneLine(i.text) || oneLine(i.title2 || '') || oneLine(i.text2 || ''); });
     if (!items.length) return '';
     var out = [secOpen(s, 'numbered-sec', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
@@ -2172,6 +2172,10 @@
         '<span class="nlist__body">' + photo +
         '<span class="nlist__head"' + T(pre, 'items.' + o.n + '.title') + '>' + rich(o.i.title) + '</span>' +
         (o.i.text ? '<span class="nlist__text"' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</span>' : '') +
+        ((oneLine(o.i.title2 || '') || oneLine(o.i.text2 || '')) ? '<span class="nlist__more">' +
+          (oneLine(o.i.title2 || '') ? '<span class="nlist__head2"' + T(pre, 'items.' + o.n + '.title2') + '>' + rich(o.i.title2) + '</span>' : '') +
+          (oneLine(o.i.text2 || '') ? '<span class="nlist__text2"' + T(pre, 'items.' + o.n + '.text2') + '>' + prose(o.i.text2) + '</span>' : '') +
+          '</span>' : '') +
         '</span></li>');
     });
     out.push('    </ol>', '  </div>', '</section>');
@@ -2241,7 +2245,7 @@
 
   /* what is at stake: a heading, one paragraph, then three short points with a picture slot each */
   function stakeHtml(s, inline, imageMap, pre, accent) {
-    var items = rowsOf(s, function (i) { return oneLine(i.title) || oneLine(i.text); });
+    var items = rowsOf(s, function (i) { return oneLine(i.title) || oneLine(i.text) || oneLine(i.title2 || '') || oneLine(i.text2 || ''); });
     var intro = oneLine(s.intro || '');
     if (!items.length && !intro) return '';
     var out = [secOpen(s, 'stake', accent), '  <div class="wrap">'];
@@ -2258,6 +2262,15 @@
         var num = (s.showNumbers === true) ? '<span class="stake__n" aria-hidden="true">' + (k + 1) + '</span>' : '';
         var words = (o.i.title ? '<h3 class="stake__head"' + T(pre, 'items.' + o.n + '.title') + '>' + esc(o.i.title) + '</h3>' : '') +
           (o.i.text ? '<p class="stake__text"' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</p>' : '');
+        /* a second heading and a second paragraph, for whatever the campaign needs: a demand, a
+           caveat, a next step. Optional both ways: with nothing in them the card is exactly the card
+           it was, no rule, no gap, no label. */
+        if (oneLine(o.i.title2 || '') || oneLine(o.i.text2 || '')) {
+          words += '<div class="stake__more">' +
+            (oneLine(o.i.title2 || '') ? '<h4 class="stake__head2"' + T(pre, 'items.' + o.n + '.title2') + '>' + esc(o.i.title2) + '</h4>' : '') +
+            (oneLine(o.i.text2 || '') ? '<p class="stake__text2"' + T(pre, 'items.' + o.n + '.text2') + '>' + prose(o.i.text2) + '</p>' : '') +
+            '</div>';
+        }
         out.push('      <li class="stake__card">' +
           (img || '') +
           (words ? '<div class="stake__body">' + words + '</div>' : '') +
@@ -3231,8 +3244,13 @@ a.card:hover{border-color:var(--accent);transform:translateY(-2px)}
 .nlist__row{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:.3rem 1.4rem;align-items:start;padding:1.2rem 0;border-top:1px solid var(--rule)}
 .nlist__row:last-child{border-bottom:1px solid var(--rule)}
 .nlist__n{font-family:var(--serif);font-size:var(--step-0);color:var(--accent);line-height:1.4}
-.nlist__head{display:block;font-family:var(--sans);font-size:var(--step-0);font-weight:700;line-height:1.3}
+.nlist__head{display:block;font-family:var(--sans);font-size:var(--step-0);font-weight:700;line-height:1.3;color:var(--accent)}
 .nlist__text{display:block;margin-top:.3rem;font-size:var(--step--1);line-height:1.6;color:var(--muted);max-width:66ch}
+/* the second heading and paragraph of a numbered item: same size heading, its own line, a hairline
+   between the two parts. Only drawn when there is something in either field. */
+.nlist__more{display:block;margin-top:.7rem;padding-top:.7rem;border-top:1px solid var(--rule)}
+.nlist__head2{display:block;font-family:var(--sans);font-size:var(--step-0);font-weight:700;line-height:1.3;color:var(--accent)}
+.nlist__text2{display:block;margin-top:.3rem;font-size:var(--step--1);line-height:1.6;color:var(--muted);max-width:66ch}
 .nlist__note{margin-top:.85rem;font-size:var(--step--1);color:var(--muted)}
 /* a picture in a numbered item keeps its own shape, above the heading, and never grows taller than the column */
 .nlist__photo{display:block;width:auto;max-width:100%;max-height:20rem;height:auto;object-fit:contain;object-position:left center;border-radius:8px;margin:0 0 .8rem}
@@ -3405,6 +3423,11 @@ html:not(.no-js) .stages--cards .wrap{display:block}
 .stake__n{position:absolute;right:clamp(.55rem,1.3vw,.95rem);bottom:clamp(.15rem,.7vw,.55rem);z-index:0;font-family:var(--serif);font-size:clamp(2.4rem,6vw,3.4rem);line-height:1;font-weight:600;color:var(--accent);opacity:.12;pointer-events:none;-webkit-user-select:none;user-select:none}
 .stake__head{margin:0;font-family:var(--serif);font-size:var(--step-0);font-weight:600;line-height:1.28;color:var(--accent)}
 .stake__text{margin-top:.4rem;font-size:var(--step-0);line-height:1.55;color:var(--ink);max-width:34ch}
+/* the second heading and paragraph of a point: the same size heading as the point's own, a hairline
+   between the two parts, and nothing at all when both fields are empty */
+.stake__more{margin-top:1.15rem;padding-top:1.05rem;border-top:1px solid var(--rule)}
+.stake__head2{margin:0;font-family:var(--serif);font-size:var(--step-0);font-weight:600;line-height:1.28;color:var(--accent)}
+.stake__text2{margin-top:.4rem;font-size:var(--step--1);line-height:1.6;color:var(--muted);max-width:34ch}
 @media (max-width:820px){.stake__cards{grid-template-columns:1fr;gap:1.4rem}}
 
 /* the dates under what is at stake: a year in the serif, the event beside it, a hairline between */

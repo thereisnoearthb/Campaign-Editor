@@ -412,6 +412,8 @@
         fields: [
           { k: 'title', label: 'Heading', type: 'text' },
           { k: 'text', label: 'Text', type: 'textarea', rows: 2 },
+          { k: 'title2', label: 'Second heading', type: 'text', hint: 'Optional. Sits under the text above, inside the same card. Leave it empty and the card looks exactly as it does now.' },
+          { k: 'text2', label: 'Second paragraph', type: 'textarea', rows: 3, hint: 'Optional. Anything you want under that heading: a demand, a detail, a next step. Leave it empty and nothing shows.' },
           { k: 'image', label: 'Picture (optional)', type: 'image', size: '640 \u00d7 360' }
         ]
       },
@@ -431,6 +433,8 @@
         fields: [
           { k: 'title', label: 'Heading', type: 'text' },
           { k: 'text', label: 'Text', type: 'textarea', rows: 2 },
+          { k: 'title2', label: 'Second heading', type: 'text', hint: 'Optional. Sits under the text above, inside the same row. Leave it empty and the row looks exactly as it does now.' },
+          { k: 'text2', label: 'Second paragraph', type: 'textarea', rows: 3, hint: 'Optional. Anything you want under that heading. Leave it empty and nothing shows.' },
           { k: 'image', label: 'Picture (optional)', type: 'image', size: '1600 \u00d7 1000 or wider, shown whole', hint: 'Sits above the heading. Leave it empty and the item is words only.' }
         ]
       }
@@ -1641,11 +1645,19 @@
   /* The width a field's picture is shown at, read from the size hint the field already carries
      ("720 × 480", "1080 × 1080 or larger, square"), so an upload is stored at that width and no
      wider. A field with no size hint is stored at 1600, the widest the page uses. */
+  /* The width a field's picture is stored at: twice the width the page shows it at, because a 640
+     pixel card on a phone is a 1280 device pixel card on any modern screen and a 640 wide file
+     looks soft there. The size hint the field already carries ("720 × 480", "1080 × 1080 or
+     larger, square") gives the shown width; a field with no hint is treated as 1600, the widest
+     the page uses. Nothing goes above 3200, which is twice the widest the page ever shows. */
+  var UPLOAD_SCALE = 2;
+  var UPLOAD_MAX = 3200;
   function imageWidthFor(f) {
     var m = /(\d{3,4})\s*[\u00d7x]\s*(\d{3,4})/.exec(String((f && f.size) || ''));
-    var n = m ? Number(m[1]) : 1600;
-    if (!isFinite(n) || n < 320) n = 320;
-    if (n > 2400) n = 2400;
+    var shown = m ? Number(m[1]) : 1600;
+    if (!isFinite(shown) || shown < 320) shown = 320;
+    var n = shown * UPLOAD_SCALE;
+    if (n > UPLOAD_MAX) n = UPLOAD_MAX;
     return Math.round(n);
   }
 
@@ -2601,7 +2613,7 @@
     if (!file) return;
     var section = state.sections[si];
     if (!section) return;
-    readAndShrink(file, 1600).then(function (dataUrl) {
+    readAndShrink(file, 3200).then(function (dataUrl) {
       if (!dataUrl) return;
       var list = heroPhotosOf(section);
       if (which === 'add') list.push(dataUrl);
@@ -2989,7 +3001,7 @@
     var slot = slotForImageKey(PV.imgKey);
     if (!slot) { toast('This picture is chosen in the panel.'); return; }
     var key = PV.imgKey;
-    var maxDim = key === 'hero' || key.indexOf('compare') === 0 ? 1600 : 1280;
+    var maxDim = key === 'hero' || key.indexOf('compare') === 0 ? 3200 : 2560;
     readAndShrink(file, maxDim).then(function (dataUrl) {
       if (!dataUrl) return;
       applyImage(slot, dataUrl);
@@ -5054,15 +5066,22 @@
       var img = new Image();
       img.onerror = function () { reject(new Error('A picture could not be prepared for export.')); };
       img.onload = function () {
-        var scale = Math.max(w / img.width, h / img.height);
-        var sw = w / scale;
-        var sh = h / scale;
+        /* a picture smaller than the box is never blown up past its own pixels: the file would
+           only get blurrier and heavier, and it is already as sharp as it can be */
+        var tw = w, th = h;
+        if (img.width < w || img.height < h) {
+          var fit = Math.min(img.width / w, img.height / h);
+          if (fit < 1) { tw = Math.max(1, Math.round(w * fit)); th = Math.max(1, Math.round(h * fit)); }
+        }
+        var scale = Math.max(tw / img.width, th / img.height);
+        var sw = tw / scale;
+        var sh = th / scale;
         var sx = (img.width - sw) / 2;
         var sy = (img.height - sh) / 2;
         var canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+        canvas.width = tw;
+        canvas.height = th;
+        canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
         resolve(canvasPicture(canvas, fmt));
       };
       img.src = dataUrl;
@@ -5164,6 +5183,11 @@
   }
 
   var SLOT_SIZES = { hero: [1600, 900], card: [720, 480], nlist: [1600, 1000], stage: [640, 640], compare: [1600, 1000], voice: [320, 320], toggle: [1600, 1000], logo: [512, 512], banner: [1600, 400], stake: [640, 360], video: [1280, 720] };
+  /* The download writes each picture at twice the size the page lays it out at, so it stays sharp
+     on a phone held at arm's length. The page still declares the layout size, so the picture is
+     drawn where it always was and only the file behind it is finer. */
+  var SLOT_SCALE = 2;
+  function slotSize(size) { return [size[0] * SLOT_SCALE, size[1] * SLOT_SCALE]; }
   var PAPER = '#f7f3ec';
 
   function buildExportFiles() {
@@ -5197,11 +5221,13 @@
         return fitPad(logoSource, size[0], size[1], PAPER).then(function (out) { return { key: key, dataUrl: out }; });
       }
       /* the banner is not cut to a shape: it keeps its own proportions at the page's width */
-      if (/^banner/.test(key)) return keepShape(source[key], 2000).then(function (out) { return { key: key, dataUrl: out }; });
+      if (/^banner/.test(key)) return keepShape(source[key], 2400).then(function (out) { return { key: key, dataUrl: out }; });
       /* a stage picture and a video thumbnail are shown whole, so they are never cut to a slot: the
          file keeps whatever shape it has and is only scaled down when it is larger than the page uses */
-      if (/^(stage|video)-/.test(key)) return keepShape(source[key], 1600).then(function (out) { return { key: key, dataUrl: out }; });
-      return coverCrop(source[key], size[0], size[1]).then(function (out) { return { key: key, dataUrl: out }; });
+      if (/^stage-/.test(key)) return keepShape(source[key], 1280).then(function (out) { return { key: key, dataUrl: out }; });
+      if (/^video-/.test(key)) return keepShape(source[key], 2560).then(function (out) { return { key: key, dataUrl: out }; });
+      var box = slotSize(size);
+      return coverCrop(source[key], box[0], box[1]).then(function (out) { return { key: key, dataUrl: out }; });
     });
     /* the DP's picture is a file like every other picture: the page is served from the same place
        as its images folder, so the canvas draws it without tainting, and it no longer travels as
