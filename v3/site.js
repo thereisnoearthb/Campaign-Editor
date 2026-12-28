@@ -930,7 +930,7 @@
   function imgTag(key, inline, imageMap, alt, w, h, cls, lazy) {
     var d = imageMap && imageMap[key];
     if (!d) return '';
-    var src = isLinked(d) ? d : (inline ? d : asset('images/' + key + '.jpg'));
+    var src = isLinked(d) ? d : (inline ? d : imageFile(key));
     /* a picture with no fixed shape gets no width and height: the browser then lays it out at its
        own proportions instead of reserving a box that does not match the file */
     var box = (w && h) ? ' width="' + w + '" height="' + h + '"' : '';
@@ -1111,7 +1111,7 @@
     }
     var slides = photos.map(function (p, i) {
       return '<li class="slider__slide"><img class="' + cls + '"' + (inline ? ' data-ce-img="' + heroPhotoKey(i) + '"' : '') +
-        ' src="' + esc(isLinked(p) ? p : (inline ? (imageMap[heroPhotoKey(i)] || p) : asset('images/' + heroPhotoKey(i) + '.jpg'))) + '"' +
+        ' src="' + esc(isLinked(p) ? p : (inline ? (imageMap[heroPhotoKey(i)] || p) : imageFile(heroPhotoKey(i)))) + '"' +
         ' alt="' + esc(heroAltOf(s, i)) + '" width="' + w + '" height="' + h + '"' +
         (i === 0 ? '' : ' loading="lazy"') + ' decoding="async"></li>';
     }).join('');
@@ -1221,7 +1221,7 @@
          between the picture and the words so the heading keeps its contrast on any photo */
       /* the background is its own picture, never one of the side photos */
       var bgPhoto = String(s.coverPhoto || '');
-      var bgSrc = !bgPhoto ? '' : (isLinked(bgPhoto) ? bgPhoto : (inline ? (imageMap['hero-cover'] || bgPhoto) : asset('images/hero-cover.jpg')));
+      var bgSrc = !bgPhoto ? '' : (isLinked(bgPhoto) ? bgPhoto : (inline ? (imageMap['hero-cover'] || bgPhoto) : imageFile('hero-cover')));
       var shade = hexRgba(heroShadeColour(s, accent), heroShadeAlpha(s));
       var open = secOpen(s, 'hero hero--cover', accent).replace(/^<section([^>]*)>/,
         '<section$1 style="' + (bgSrc ? 'background-image:url(\'' + esc(bgSrc) + '\');' : '') + '--hero-shade:' + shade + '">');
@@ -1824,7 +1824,7 @@
   /* a card needs a picture. Your own upload wins over the platform poster; with neither,
      the page draws a plain block at the card's shape. */
   function thumbSrc(item, inline, imageMap, n) {
-    if (item.photo) return isLinked(item.photo) ? item.photo : (inline ? item.photo : asset('images/voice-' + (n + 1) + '.jpg'));
+    if (item.photo) return isLinked(item.photo) ? item.photo : (inline ? item.photo : imageFile('voice-' + (n + 1)));
     var yt = youtubeId(item.video);
     if (yt) return 'https://i.ytimg.com/vi/' + yt + '/hqdefault.jpg';
     return '';
@@ -1883,7 +1883,7 @@
         var src = mode === 'video' ? videoSrc(i) : '';
         /* a words-only card carries a small portrait of the person, not a media area */
         var isWords = mode === 'text';
-        var faceSrc = isWords && i.photo ? (isLinked(i.photo) ? i.photo : (inline ? i.photo : asset('images/voice-' + (n + 1) + '.jpg'))) : '';
+        var faceSrc = isWords && i.photo ? (isLinked(i.photo) ? i.photo : (inline ? i.photo : imageFile('voice-' + (n + 1)))) : '';
         var face = faceSrc
           ? '<span class="vcard__face vcard__face--' + (i.photoShape === 'square' ? 'square' : 'round') + '">' +
             '<img src="' + esc(faceSrc) + '" alt="" width="400" height="400" loading="lazy" decoding="async"' + (PREVIEW ? ' data-ce-img="voice-' + (n + 1) + '"' : '') + '></span>'
@@ -2156,7 +2156,7 @@
 
   /* a numbered list of asks: 01, 02, 03 down the page, each with a heading and a sentence */
   function numberedHtml(s, inline, imageMap, pre, accent) {
-    var items = rowsOf(s, function (i) { return oneLine(i.title) || oneLine(i.text); });
+    var items = rowsOf(s, function (i) { return oneLine(i.title) || oneLine(i.text) || oneLine(i.title2 || '') || oneLine(i.text2 || ''); });
     if (!items.length) return '';
     var out = [secOpen(s, 'numbered-sec', accent), '  <div class="wrap">'];
     if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
@@ -2172,6 +2172,10 @@
         '<span class="nlist__body">' + photo +
         '<span class="nlist__head"' + T(pre, 'items.' + o.n + '.title') + '>' + rich(o.i.title) + '</span>' +
         (o.i.text ? '<span class="nlist__text"' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</span>' : '') +
+        ((oneLine(o.i.title2 || '') || oneLine(o.i.text2 || '')) ? '<span class="nlist__more">' +
+          (oneLine(o.i.title2 || '') ? '<span class="nlist__head2"' + T(pre, 'items.' + o.n + '.title2') + '>' + rich(o.i.title2) + '</span>' : '') +
+          (oneLine(o.i.text2 || '') ? '<span class="nlist__text2"' + T(pre, 'items.' + o.n + '.text2') + '>' + prose(o.i.text2) + '</span>' : '') +
+          '</span>' : '') +
         '</span></li>');
     });
     out.push('    </ol>', '  </div>', '</section>');
@@ -2241,7 +2245,7 @@
 
   /* what is at stake: a heading, one paragraph, then three short points with a picture slot each */
   function stakeHtml(s, inline, imageMap, pre, accent) {
-    var items = rowsOf(s, function (i) { return oneLine(i.title) || oneLine(i.text); });
+    var items = rowsOf(s, function (i) { return oneLine(i.title) || oneLine(i.text) || oneLine(i.title2 || '') || oneLine(i.text2 || ''); });
     var intro = oneLine(s.intro || '');
     if (!items.length && !intro) return '';
     var out = [secOpen(s, 'stake', accent), '  <div class="wrap">'];
@@ -2258,6 +2262,15 @@
         var num = (s.showNumbers === true) ? '<span class="stake__n" aria-hidden="true">' + (k + 1) + '</span>' : '';
         var words = (o.i.title ? '<h3 class="stake__head"' + T(pre, 'items.' + o.n + '.title') + '>' + esc(o.i.title) + '</h3>' : '') +
           (o.i.text ? '<p class="stake__text"' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</p>' : '');
+        /* a second heading and a second paragraph, for whatever the campaign needs: a demand, a
+           caveat, a next step. Optional both ways: with nothing in them the card is exactly the card
+           it was, no rule, no gap, no label. */
+        if (oneLine(o.i.title2 || '') || oneLine(o.i.text2 || '')) {
+          words += '<div class="stake__more">' +
+            (oneLine(o.i.title2 || '') ? '<h4 class="stake__head2"' + T(pre, 'items.' + o.n + '.title2') + '>' + esc(o.i.title2) + '</h4>' : '') +
+            (oneLine(o.i.text2 || '') ? '<p class="stake__text2"' + T(pre, 'items.' + o.n + '.text2') + '>' + prose(o.i.text2) + '</p>' : '') +
+            '</div>';
+        }
         out.push('      <li class="stake__card">' +
           (img || '') +
           (words ? '<div class="stake__body">' + words + '</div>' : '') +
@@ -3231,8 +3244,13 @@ a.card:hover{border-color:var(--accent);transform:translateY(-2px)}
 .nlist__row{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:.3rem 1.4rem;align-items:start;padding:1.2rem 0;border-top:1px solid var(--rule)}
 .nlist__row:last-child{border-bottom:1px solid var(--rule)}
 .nlist__n{font-family:var(--serif);font-size:var(--step-0);color:var(--accent);line-height:1.4}
-.nlist__head{display:block;font-family:var(--sans);font-size:var(--step-0);font-weight:700;line-height:1.3}
+.nlist__head{display:block;font-family:var(--sans);font-size:var(--step-0);font-weight:700;line-height:1.3;color:var(--accent)}
 .nlist__text{display:block;margin-top:.3rem;font-size:var(--step--1);line-height:1.6;color:var(--muted);max-width:66ch}
+/* the second heading and paragraph of a numbered item: same size heading, its own line, a hairline
+   between the two parts. Only drawn when there is something in either field. */
+.nlist__more{display:block;margin-top:.7rem;padding-top:.7rem;border-top:1px solid var(--rule)}
+.nlist__head2{display:block;font-family:var(--sans);font-size:var(--step-0);font-weight:700;line-height:1.3;color:var(--accent)}
+.nlist__text2{display:block;margin-top:.3rem;font-size:var(--step--1);line-height:1.6;color:var(--muted);max-width:66ch}
 .nlist__note{margin-top:.85rem;font-size:var(--step--1);color:var(--muted)}
 /* a picture in a numbered item keeps its own shape, above the heading, and never grows taller than the column */
 .nlist__photo{display:block;width:auto;max-width:100%;max-height:20rem;height:auto;object-fit:contain;object-position:left center;border-radius:8px;margin:0 0 .8rem}
@@ -3405,6 +3423,11 @@ html:not(.no-js) .stages--cards .wrap{display:block}
 .stake__n{position:absolute;right:clamp(.55rem,1.3vw,.95rem);bottom:clamp(.15rem,.7vw,.55rem);z-index:0;font-family:var(--serif);font-size:clamp(2.4rem,6vw,3.4rem);line-height:1;font-weight:600;color:var(--accent);opacity:.12;pointer-events:none;-webkit-user-select:none;user-select:none}
 .stake__head{margin:0;font-family:var(--serif);font-size:var(--step-0);font-weight:600;line-height:1.28;color:var(--accent)}
 .stake__text{margin-top:.4rem;font-size:var(--step-0);line-height:1.55;color:var(--ink);max-width:34ch}
+/* the second heading and paragraph of a point: the same size heading as the point's own, a hairline
+   between the two parts, and nothing at all when both fields are empty */
+.stake__more{margin-top:1.15rem;padding-top:1.05rem;border-top:1px solid var(--rule)}
+.stake__head2{margin:0;font-family:var(--serif);font-size:var(--step-0);font-weight:600;line-height:1.28;color:var(--accent)}
+.stake__text2{margin-top:.4rem;font-size:var(--step--1);line-height:1.6;color:var(--muted);max-width:34ch}
 @media (max-width:820px){.stake__cards{grid-template-columns:1fr;gap:1.4rem}}
 
 /* the dates under what is at stake: a year in the serif, the event beside it, a hairline between */
@@ -5035,6 +5058,16 @@ h1,h2,h3,h4{color:var(--heading)}
 
   function asset(path) { return (pageLocale && pageLocale.assets || '') + path; }
 
+  /* Every picture on a published page is a file beside it. The editor names those files here when
+     it packs the download, because a photo used twice is written once and two fields point at the
+     same file, and because a WebP file is not a .jpg. A key the editor does not name keeps the
+     plain images/<key>.jpg name it has always had. */
+  var IMAGE_FILES = null;
+  function imageFile(key) {
+    var named = IMAGE_FILES && IMAGE_FILES[key];
+    return asset(named || ('images/' + key + '.jpg'));
+  }
+
   function deploymentRoot(state) {
     var raw = safeUrl((state.campaign || {}).url || '');
     if (!/^https?:\/\//i.test(raw)) return '';
@@ -5109,7 +5142,7 @@ h1,h2,h3,h4{color:var(--heading)}
     /* the campaign's own logo when it has one, the organisation's mark when it has not. The folder
        export always writes images/logo.jpg, with the mark in it as the fallback. */
     var mark = oneLine(s.logo) || ORG_LOGO;
-    var logo = '<img class="site-bar__logo" src="' + (inline ? esc(mark) : asset('images/logo.jpg')) + '" alt="' + esc(ORG_NAME) + '" width="44" height="44">';
+    var logo = '<img class="site-bar__logo" src="' + (inline ? esc(mark) : esc(imageFile('logo'))) + '" alt="' + esc(ORG_NAME) + '" width="44" height="44">';
     /* Preview keeps authored rows visible even if their destination is missing. The export
        still omits those rows rather than publishing links that go nowhere. */
     var nav = rowsOf(s, function (i) { return oneLine(i.label || '') !== ''; }).map(function (it) {
@@ -5184,7 +5217,9 @@ h1,h2,h3,h4{color:var(--heading)}
     return (ICON_FILL[k] || ICON_PATHS[k]) ? k : 'globe';
   }
 
-  function socialRow(state) {
+  /* the campaign's own profile links, as data: the footer row and the machine-readable block both
+     read them here, so they always name the same profiles */
+  function socialLinks(state) {
     var camp = (state && state.campaign) || {};
     var set = camp.social || null;
     var links = SOCIAL_SLOTS.map(function (slot) {
@@ -5198,7 +5233,11 @@ h1,h2,h3,h4{color:var(--heading)}
       SOCIAL_ICON_OPTIONS.forEach(function (o) { if (o.v === icon) label = o.label; });
       links.push({ icon: icon, label: label || 'Link ' + (n + 1), href: socialUrl(row.url) });
     });
-    links = links.filter(function (o) { return !!o.href; });
+    return links.filter(function (o) { return !!o.href; });
+  }
+
+  function socialRow(state) {
+    var links = socialLinks(state);
     if (!links.length) return '';
     return '<ul class="site-social">' + links.map(function (o) {
       return '<li><a class="site-social__link" href="' + esc(o.href) + '" target="_blank" rel="noopener noreferrer"' +
@@ -5299,9 +5338,68 @@ h1,h2,h3,h4{color:var(--heading)}
 
   /* The finished page carries the campaign inside it, so "Load project" can take the page itself.
      A < in a caption would close the block, so every < is written as an escape. */
-  function projectBlock(state) {
-    var json = JSON.stringify(state).replace(/</g, '\\u003c');
+  /* One block of JSON-LD in the published head: the page, the picture it is shared with, and the
+     organisation behind it. Every value comes from a field he already fills in; the organisation
+     name has its own box and falls back to the fixed ThereIsNoEarthB name, and the sameAs list is
+     the footer's own profile links. */
+  function structuredData(state, o) {
+    var camp = (state && state.campaign) || {};
+    var orgName = oneLine(camp.orgName, 120) || ORG_NAME;
+    var page = { '@context': 'https://schema.org', '@type': 'WebPage' };
+    if (o.title) page.name = o.title;
+    if (o.desc) page.description = o.desc;
+    if (o.canonical) page.url = o.canonical;
+    if (o.shareAbs) page.image = o.shareAbs;
+    if (o.code && o.code !== 'und') page.inLanguage = o.code;
+    var org = { '@type': 'Organization', name: orgName };
+    if (ORG_URL) org.url = ORG_URL;
+    var same = [];
+    try {
+      socialLinks(state).forEach(function (row) {
+        if (row && row.href && same.indexOf(row.href) < 0) same.push(row.href);
+      });
+    } catch (e) { /* a campaign with no profiles simply lists none */ }
+    if (same.length) org.sameAs = same;
+    page.publisher = org;
+    var json;
+    try { json = JSON.stringify(page); } catch (e) { return ''; }
+    if (!json) return '';
+    return '<script type="application/ld+json">' + json.replace(/</g, '\\u003c') + '</script>';
+  }
+
+  /* The published page carries the campaign inside it, so "Load project" can take the page itself.
+     By the time the page is written, every picture is a file beside it, so that copy leaves the
+     picture data out: a page that repeated its own photos as text would weigh as much as all of
+     them together, and none of it could be cached. The copy keeps a note saying so, and the
+     project file in the download is the whole project, pictures and all. */
+  function projectBlock(state, opts) {
+    var copy = state;
+    if (opts && opts.files) copy = withoutImageData(state);
+    var json = JSON.stringify(copy).replace(/</g, '\\u003c');
     return '<script type="application/json" id="campaign-project">' + json + '</script>';
+  }
+
+  /* the same project with every uploaded picture blanked and a marker saying why */
+  function withoutImageData(state) {
+    var copy;
+    try { copy = JSON.parse(JSON.stringify(state)); } catch (e) { return state; }
+    function blank(host, keys) {
+      if (!host) return;
+      keys.forEach(function (k) {
+        if (typeof host[k] === 'string' && /^data:image\//i.test(host[k])) host[k] = '';
+      });
+    }
+    blank(copy.campaign, ['shareImage', 'favicon']);
+    (copy.sections || []).forEach(function (s) {
+      if (!s) return;
+      blank(s, ['image', 'coverPhoto', 'photo', 'poster', 'beforeImage', 'afterImage', 'logo', 'markerPng']);
+      (s.items || []).forEach(function (i) { blank(i, ['image', 'photo', 'poster', 'beforeImage', 'afterImage']); });
+      if (Array.isArray(s.photos)) {
+        s.photos = s.photos.map(function (p) { return /^data:image\//i.test(String(p || '')) ? '' : p; });
+      }
+    });
+    copy.imagesInFiles = true;
+    return copy;
   }
 
   function buildSite(state, opts) {
@@ -5310,6 +5408,7 @@ h1,h2,h3,h4{color:var(--heading)}
     var inline = !!opts.inline;
     PREVIEW = !!opts.preview;
     var imageMap = opts.imageMap || {};
+    IMAGE_FILES = opts.imageFiles || null;
     var entries = languageEntries(state), base = entries[0];
     var entry = entries.find(function (l) { return l.id === opts.language; }) || base;
     var root = deploymentRoot(state), other = entry.id !== base.id;
@@ -5334,7 +5433,13 @@ h1,h2,h3,h4{color:var(--heading)}
     if (shareLink.indexOf('//') === 0) shareLink = 'https:' + shareLink;
     var sharePath = shareSource && !shareLink ? 'images/share.jpg' : '';
     var shareAbs = shareLink || (sharePath ? (root ? root + sharePath : asset(sharePath)) : '');
-    var shareDims = shareLink ? null : imageDims(shareSource);
+    /* the tags describe the file that is actually written: the download always cuts an uploaded
+       share picture to 1200 by 630, so that is what they declare. A linked picture is used as it
+       is, and its size is not known here, so nothing is declared for it. */
+    var shareDims = sharePath ? { w: 1200, h: 630 } : null;
+    /* the words under a shared picture. The share image has its own description; until he writes
+       one the campaign name stands in, which is what the tag always said. */
+    var shareAlt = oneLine(camp.shareImageAlt, 180) || name;
     var accent = camp.accent || ACCENTS[0];
     var alternates = [];
     if (root && entries.length > 1) {
@@ -5434,14 +5539,13 @@ h1,h2,h3,h4{color:var(--heading)}
       inline ? inlineIconLink : '',
       inline ? inlineIconNudge : '',
       inline ? '' : '<link rel="icon" href="' + asset('favicon-32.png') + '" sizes="32x32" type="image/png">',
-      inline ? '' : '<link rel="icon" href="' + asset('icon-512.png') + '" sizes="512x512" type="image/png">',
       inline ? '' : '<link rel="apple-touch-icon" href="' + asset('apple-touch-icon.png') + '">',
       '<meta property="og:type" content="website">',
       '<meta property="og:site_name" content="' + esc(name) + '">',
       '<meta property="og:title" content="' + esc(ogTitle) + '">',
       ogDescription ? '<meta property="og:description" content="' + esc(ogDescription) + '">' : '',
       shareAbs ? '<meta property="og:image" content="' + esc(shareAbs) + '">' : '',
-      shareAbs ? '<meta property="og:image:alt" content="' + esc(name) + '">' : '',
+      shareAbs ? '<meta property="og:image:alt" content="' + esc(shareAlt) + '">' : '',
       (shareAbs && shareDims) ? '<meta property="og:image:width" content="' + shareDims.w + '">' : '',
       (shareAbs && shareDims) ? '<meta property="og:image:height" content="' + shareDims.h + '">' : '',
       shareAbs ? '<meta property="og:image:type" content="' + (shareLink && /\.png(\?|$)/i.test(shareLink) ? 'image/png' : 'image/jpeg') + '">' : '',
@@ -5450,9 +5554,13 @@ h1,h2,h3,h4{color:var(--heading)}
       '<meta name="twitter:title" content="' + esc(ogTitle) + '">',
       ogDescription ? '<meta name="twitter:description" content="' + esc(ogDescription) + '">' : '',
       shareAbs ? '<meta name="twitter:image" content="' + esc(shareAbs) + '">' : '',
+      shareAbs ? '<meta name="twitter:image:alt" content="' + esc(shareAlt) + '">' : '',
       inline ? googleFontsLink(state) : '',
       inline ? '<style>\n' + css + '</style>' : '<link rel="stylesheet" href="' + asset('style.css') + '">',
       '<noscript><style>.stage-panel[hidden]{display:grid !important}.stage-nav,.stage-chain{display:none !important}</style></noscript>',
+      /* the machine-readable copy of the same facts, for a search engine. Published pages only:
+         the preview is a working document, not the page. */
+      (!inline && !PREVIEW) ? structuredData(state, { title: title, desc: desc, canonical: canonical, shareAbs: shareAbs, shareAlt: shareAlt, code: entry.code }) : '',
       '</head>',
       '<body>',
       '<a class="skip" href="#main">Skip to content</a>',
@@ -5472,12 +5580,13 @@ h1,h2,h3,h4{color:var(--heading)}
       (needsInstagram(state) ? '<script async src="https://www.instagram.com/embed.js"></script>' : '') +
       (hasMoreInstagram(state) ? '<script>\n' + IG_JS + '</script>' : '') +
       (inline ? '<script>\n' + SITE_JS + '</script>' : '<script src="' + asset('script.js') + '" defer></script>'),
-      (!PREVIEW && entry.id === base.id) ? projectBlock(projectForPage) : '',
+      (!PREVIEW && entry.id === base.id) ? projectBlock(projectForPage, { files: !inline }) : '',
       '</body>',
       '</html>'
     ].filter(function (l) { return l !== ''; });
 
     pageLocale = null;
+    IMAGE_FILES = null;
     return { html: head.join('\n') + '\n', css: css, js: SITE_JS, images: imagesUsed(state), fonts: fontFiles(state) };
   }
 
