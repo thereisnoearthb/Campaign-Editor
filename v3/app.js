@@ -1284,8 +1284,7 @@
     }
 
     if (f.type === 'image') {
-      var v = primary;
-      /* nothing chosen: the button on its own. Chosen: the picture, whole, beside it. */
+      var v = primary;      /* nothing chosen: the button on its own. Chosen: the picture, whole, beside it. */
       var thumb = v
         ? '<span class="image-field__thumb image-field__thumb--filled"><img src="' + esc(v) + '" alt=""></span>'
         : '';
@@ -1305,7 +1304,7 @@
       return '<div class="field">' + label +
         '<div class="image-field image-field--plain' + (v ? '' : ' image-field--empty') + '">' + thumb +
         '<div class="image-field__body">' +
-        '<label class="file-btn">Choose picture<input type="file" accept="image/*" data-img="1" data-si="' + si + '" data-ii="' + (ii === '' ? '' : ii) + '" data-k="' + f.k + '"></label>' +
+        '<label class="file-btn">Choose picture<input type="file" accept="image/*" data-img="1" data-maxw="' + imageWidthFor(f) + '" data-si="' + si + '" data-ii="' + (ii === '' ? '' : ii) + '" data-k="' + f.k + '"></label>' +
         remove + '</div></div>' +
         (embedOnly ? embedStatus : imageLinkHtml(si, ii, f.k, v)) + sizeNote + hint +
         (f.noAlt || embedOnly ? '' : altInputHtml(si, ii, f.k, section)) + '</div>';
@@ -1639,6 +1638,17 @@
       '</li>';
   }
 
+  /* The width a field's picture is shown at, read from the size hint the field already carries
+     ("720 × 480", "1080 × 1080 or larger, square"), so an upload is stored at that width and no
+     wider. A field with no size hint is stored at 1600, the widest the page uses. */
+  function imageWidthFor(f) {
+    var m = /(\d{3,4})\s*[\u00d7x]\s*(\d{3,4})/.exec(String((f && f.size) || ''));
+    var n = m ? Number(m[1]) : 1600;
+    if (!isFinite(n) || n < 320) n = 320;
+    if (n > 2400) n = 2400;
+    return Math.round(n);
+  }
+
   /* A picture can be uploaded or pointed at. Both write the same value, so the preview and the
      published page do not care which he used, and a linked one is never packed into the export. */
   function imageLinkHtml(si, ii, key, value) {
@@ -1792,6 +1802,10 @@
     }
     if (els.description) els.description.value = textForLanguage(state.campaign, 'description', state.campaign.description || '', editLang);
     if (els.url) els.url.value = state.campaign.url || '';
+    var altField = document.getElementById('c-share-alt');
+    if (altField) altField.value = state.campaign.shareImageAlt || '';
+    var orgField = document.getElementById('c-org-name');
+    if (orgField) orgField.value = state.campaign.orgName || '';
   }
 
   /* Search and sharing, four fields with four jobs. A blank social field falls back to the
@@ -4921,7 +4935,13 @@
     });
   }
 
-  function readAndShrink(file, maxDim) {
+  /* An upload is stored at the width the page shows it at, and as WebP at 0.85: the same picture as
+     the JPEG it replaces and usually a third smaller, so the project carries the pixels the page
+     uses and not the ones the export throws away. Nothing new appears in the panel: he picks the
+     picture as before and this happens on the way in. A browser that cannot write WebP gets JPEG
+     instead. The share image asks for JPEG on purpose, because some share cards still refuse WebP.
+     If the conversion would not be smaller than the file he picked, his own file is kept. */
+  function readAndShrink(file, maxW, fmt) {
     return (async function () {
       var name = file && file.name ? String(file.name) : '';
       var type = file && file.type ? String(file.type) : '';
@@ -4935,15 +4955,24 @@
       var sw = img.width || img.naturalWidth || 0;
       var sh = img.height || img.naturalHeight || 0;
       if (!sw || !sh) throw new Error('That picture has no size. Try another one.');
-      var scale = Math.min(1, maxDim / Math.max(sw, sh));
+      var limit = Number(maxW) > 0 ? Number(maxW) : 1600;
+      var scale = Math.min(1, limit / sw);
       var w = Math.max(1, Math.round(sw * scale));
       var h = Math.max(1, Math.round(sh * scale));
       var canvas = document.createElement('canvas');
       canvas.width = w;
       canvas.height = h;
-      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      var ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, w, h);
       if (typeof img.close === 'function') { try { img.close(); } catch (e) { /* older engines */ } }
-      return canvas.toDataURL('image/jpeg', 0.85);
+      var converted = '';
+      if (fmt !== 'jpeg') converted = canvas.toDataURL('image/webp', 0.85);
+      if (!/^data:image\/webp/i.test(converted)) converted = canvas.toDataURL('image/jpeg', 0.85);
+      var made = Math.round(Math.max(0, converted.length - converted.indexOf(',') - 1) * 3 / 4);
+      /* his own file is smaller than anything this browser can make of it: keep it as it came */
+      if (scale === 1 && made >= bytes.byteLength) return bytesToDataUrl(new Uint8Array(bytes), type || 'image/jpeg');
+      return converted;
     })();
   }
 
@@ -4951,7 +4980,7 @@
     var file = input.files && input.files[0];
     if (!file) return;
     setStatus('Reading the picture…');
-    readAndShrink(file, 1400).then(function (dataUrl) {
+    readAndShrink(file, Number(input.getAttribute('data-maxw')) || 1600).then(function (dataUrl) {
       writeField(input, dataUrl);
       renderForm();
       renderPreview();
@@ -4992,7 +5021,7 @@
     if (!file) return;
     var key = input.getAttribute('data-campimg');
     setStatus('Reading the picture\u2026');
-    readAndShrink(file, key === 'favicon' ? 512 : 1600).then(function (dataUrl) {
+    readAndShrink(file, key === 'favicon' ? 512 : 1600, 'jpeg').then(function (dataUrl) {
       if (!dataUrl) return;
       state.campaign[key] = dataUrl;
       renderCampaignImages();
@@ -5007,7 +5036,20 @@
 
   /* ---------------- export ---------------- */
 
-  function coverCrop(dataUrl, w, h) {
+  /* One encoder for every picture the download writes: WebP at 0.85, which looks the same as the
+     JPEG it replaces and is usually a third smaller. A browser that cannot write WebP gets JPEG at
+     the same quality instead, and the file it writes takes that name. The share image asks for JPEG
+     on purpose, because some share cards still refuse WebP. */
+  var PICTURE_QUALITY = 0.85;
+  function canvasPicture(canvas, fmt) {
+    if (fmt !== 'jpeg') {
+      var webp = canvas.toDataURL('image/webp', PICTURE_QUALITY);
+      if (/^data:image\/webp/i.test(webp)) return webp;
+    }
+    return canvas.toDataURL('image/jpeg', PICTURE_QUALITY);
+  }
+
+  function coverCrop(dataUrl, w, h, fmt) {
     return new Promise(function (resolve, reject) {
       var img = new Image();
       img.onerror = function () { reject(new Error('A picture could not be prepared for export.')); };
@@ -5021,7 +5063,7 @@
         canvas.width = w;
         canvas.height = h;
         canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.86));
+        resolve(canvasPicture(canvas, fmt));
       };
       img.src = dataUrl;
     });
@@ -5031,7 +5073,7 @@
      wordmark keeps its words and a tall one keeps its height */
   /* a picture that keeps its own shape: the banner is any size he likes, so it is never cut to a
      slot. It is only scaled down when it is bigger than the page can use, never up. */
-  function keepShape(dataUrl, maxW) {
+  function keepShape(dataUrl, maxW, fmt) {
     return new Promise(function (resolve, reject) {
       var img = new Image();
       img.onerror = function () { reject(new Error('A picture could not be prepared for export.')); };
@@ -5039,20 +5081,21 @@
         var scale = Math.min(1, maxW / img.width);
         var w = Math.max(1, Math.round(img.width * scale));
         var h = Math.max(1, Math.round(img.height * scale));
-        if (scale === 1) { resolve(dataUrl); return; }
+        /* already the shape and size this browser writes: nothing to gain by encoding it again */
+        if (scale === 1 && /^data:image\/webp/i.test(String(dataUrl))) { resolve(dataUrl); return; }
         var canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
         var ctx = canvas.getContext('2d');
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.9));
+        resolve(canvasPicture(canvas, fmt));
       };
       img.src = dataUrl;
     });
   }
 
-  function fitPad(dataUrl, w, h, bg) {
+  function fitPad(dataUrl, w, h, bg, fmt) {
     return new Promise(function (resolve, reject) {
       var img = new Image();
       img.onerror = function () { reject(new Error('A picture could not be prepared for export.')); };
@@ -5067,7 +5110,7 @@
         ctx.fillStyle = bg || PAPER;
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, Math.round((w - dw) / 2), Math.round((h - dh) / 2), dw, dh);
-        resolve(canvas.toDataURL('image/jpeg', 0.9));
+        resolve(canvasPicture(canvas, fmt));
       };
       img.src = dataUrl;
     });
@@ -5160,8 +5203,9 @@
       if (/^(stage|video)-/.test(key)) return keepShape(source[key], 1600).then(function (out) { return { key: key, dataUrl: out }; });
       return coverCrop(source[key], size[0], size[1]).then(function (out) { return { key: key, dataUrl: out }; });
     });
-    /* the DP draws its picture on a canvas, so that one travels inside the page as data, cut to the
-       square it is drawn at. A linked picture could not be drawn at all, so it is skipped. */
+    /* the DP's picture is a file like every other picture: the page is served from the same place
+       as its images folder, so the canvas draws it without tainting, and it no longer travels as
+       text inside the page. A linked picture still cannot be drawn, so it is skipped. */
     var dpPhotos = [];
     state.sections.forEach(function (sec, n) {
       if (sec.hidden || sec.type !== 'dp') return;
@@ -5170,22 +5214,35 @@
       dpPhotos.push({ key: 'dp-' + n, src: v });
     });
     dpPhotos.forEach(function (d) {
-      jobs.push(coverCrop(d.src, 1080, 1080).then(function (out) { return { key: d.key, dataUrl: out, inline: true }; }));
+      jobs.push(coverCrop(d.src, 1080, 1080).then(function (out) { return { key: d.key, dataUrl: out }; }));
     });
     return Promise.all(jobs).then(function (prepared) {
-      var imageMap = {};
-      prepared.forEach(function (p) { imageMap[p.key] = p.dataUrl; });
+      var imageMap = {}, imageFiles = {}, written = {};
+      var files = [];
+      /* a picture used twice is written once: the same bytes get the same file, and every field
+         that holds it points at that one file */
+      prepared.forEach(function (p) {
+        var name = written[p.dataUrl];
+        if (!name) {
+          var ext = /^data:image\/webp/i.test(p.dataUrl) ? 'webp' : (/^data:image\/png/i.test(p.dataUrl) ? 'png' : 'jpg');
+          name = 'images/' + p.key + '.' + ext;
+          written[p.dataUrl] = name;
+          files.push({ name: name, data: dataUrlToBytes(p.dataUrl) });
+        }
+        imageMap[p.key] = name;
+        imageFiles[p.key] = name;
+      });
       Object.keys(linkedKeys).forEach(function (k) { imageMap[k] = linkedKeys[k]; });
       var languages = CS.languageEntries(state);
-      var site = CS.buildSite(state, { inline: false, language: languages[0].id, imageMap: imageMap, shareLink: shareLinkOut });
-      var files = [
+      var site = CS.buildSite(state, { inline: false, language: languages[0].id, imageMap: imageMap, imageFiles: imageFiles, shareLink: shareLinkOut });
+      files.unshift(
         { name: 'index.html', data: site.html },
         { name: 'style.css', data: site.css },
         { name: 'script.js', data: site.js },
         /* no README in the folder: its words live in the campaign Doc, and the folder is only
            the site. The font licence it used to carry is in the same Doc. */
         { name: 'campaign-project.json', data: JSON.stringify(state, null, 2) }
-      ];
+      );
       /* an uploaded mail or tweets page rides along at the root, so its own name resolves */
       (state.sections || []).forEach(function (sec) {
         if (!/^(actions|stepper)$/.test(sec.type || '')) return;
@@ -5197,13 +5254,8 @@
         });
       });
       languages.slice(1).forEach(function (l) {
-        var local = CS.buildSite(state, { inline:false, language:l.id, imageMap:imageMap, shareLink:shareLinkOut });
+        var local = CS.buildSite(state, { inline:false, language:l.id, imageMap:imageMap, imageFiles:imageFiles, shareLink:shareLinkOut });
         files.push({name:l.folder + '/index.html', data:local.html});
-      });
-      prepared.forEach(function (p) {
-        /* a picture the page carries inside itself is not written twice */
-        if (p.inline) return;
-        files.push({ name: 'images/' + p.key + '.jpg', data: dataUrlToBytes(p.dataUrl) });
       });
       CS.fontFiles(state).forEach(function (key) {
         var b64 = (window.CAMPAIGN_FONTS || {})[key];
@@ -5211,12 +5263,14 @@
         files.push({ name: 'fonts/' + key + '.woff2', data: dataUrlToBytes('data:font/woff2;base64,' + b64) });
       });
       var iconSource = state.campaign.favicon || '';
-      var iconJobs = [[32, 'favicon-32.png'], [180, 'apple-touch-icon.png'], [512, 'icon-512.png']].map(function (pair) {
+      /* two sizes: the tab's 32 and the 180 a phone puts on its home screen. The 512 was never
+         used by anything but a manifest the page does not carry. */
+      var iconJobs = [[32, 'favicon-32.png'], [180, 'apple-touch-icon.png']].map(function (pair) {
         var job = iconSource ? cropPng(iconSource, pair[0], pair[0]) : Promise.resolve(defaultIconPng(pair[0]));
         return job.then(function (dataUrl) { return { name: pair[1], data: dataUrlToBytes(dataUrl) }; });
       });
       var shareJob = shareSource && !shareIsLink
-        ? coverCrop(shareSource, 1200, 630).then(function (dataUrl) {
+        ? coverCrop(shareSource, 1200, 630, 'jpeg').then(function (dataUrl) {
             return { name: 'images/share.jpg', data: dataUrlToBytes(dataUrl) };
           })
         : Promise.resolve(null);
@@ -5390,6 +5444,11 @@
   /* A project file or an exported zip is a whole campaign, so it asks the same question a page
      does: replace the one that is open, or add its sections to it. Nothing changes until he says. */
   var pendingProject = null;
+  /* a page from this version keeps its pictures as files beside it, so loading the page alone
+     brings the words and the blocks but not the photos. The note is held until the load lands. */
+  var pageImagesNote = false;
+  /* set by the second, explicit yes that a photo-less page needs before it may replace a campaign */
+  var photosLossOk = false;
 
   function askProject(text, name) {
     var parsed;
@@ -5425,6 +5484,10 @@
     renderPreview();
     save();
     toast(skipped ? 'Project loaded. ' + skipped + (skipped === 1 ? ' block of a type this version does not know was skipped.' : ' blocks of a type this version does not know were skipped.') : 'Project loaded.');
+    if (pageImagesNote) {
+      toast('Project loaded. The pictures live in the images folder beside the page, so they are not in it: load the zip, or campaign-project.json from the zip, to keep the photos.');
+      pageImagesNote = false;
+    }
     setStatus('Project loaded', 'saved');
     closeLoad();
   }
@@ -5509,6 +5572,8 @@
 
   function loadProjectFile(file) {
     if (!file) return;
+    pageImagesNote = false;
+    photosLossOk = false;
     var name = String(file.name || '').toLowerCase();
     if (/\.html?$/.test(name)) {
       var hr = new FileReader();
@@ -5518,7 +5583,11 @@
         /* a page this editor downloaded carries its own campaign, and that is loaded as it always
            was. Any other page is read into blocks instead, so one button takes both. */
         if (!inner) { importHtml(hr.result); return; }
-        try { askProject(inner, 'that page'); } catch (err) { loadFail(err); }
+        /* a page from this version keeps its pictures as files beside it, not inside the page */
+        var filesOnly = false;
+        try { filesOnly = !!(JSON.parse(inner).imagesInFiles); } catch (e) { filesOnly = false; }
+        pageImagesNote = filesOnly;
+        try { askProject(inner, 'that page'); } catch (err) { loadFail(err); return; }
       };
       hr.readAsText(file);
       return;
@@ -7589,6 +7658,16 @@
   function importCommit(mode) {
     if (!pendingProject) { commitImport(mode); return; }
     var proj = pendingProject;
+    /* A page from this version carries no pictures: they are files in the images folder beside it.
+       Replacing the campaign with that copy would take every photo off the campaign, so it asks a
+       second time, in the plainest words, and only a second click on that button goes ahead. */
+    if (mode === 'replace' && pageImagesNote && !photosLossOk) {
+      photosLossOk = true;
+      if (els.loadQuestion) els.loadQuestion.textContent = 'This page does not carry its pictures. They live in the images folder beside it, so they cannot come out of the page. Replacing the campaign with it removes every photo that is not in the page. To keep them, close this and load the zip, or campaign-project.json from the zip.';
+      if (els.loadReplace) els.loadReplace.textContent = 'Replace anyway, without the photos';
+      impNote('Nothing has changed yet. This needs a second yes.');
+      return;
+    }
     pendingProject = null;
     if (els.loadChoice) els.loadChoice.hidden = true;
     if (mode === 'replace') { applyProjectText(proj.text); return; }
@@ -7711,6 +7790,8 @@
 
   function closeLoad() {
     if (els.loadModal) els.loadModal.hidden = true;
+    photosLossOk = false;
+    if (els.loadReplace) els.loadReplace.textContent = 'Replace the campaign';
   }
 
   function loadIsOpen() {

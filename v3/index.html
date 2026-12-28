@@ -137,12 +137,22 @@
         <div class="field">
           <label class="field__label" id="camp-favicon-label">Icon in the browser tab</label>
           <div class="image-field image-field--host" id="camp-favicon"></div>
-          <p class="field__hint">The small picture in the browser tab; the narrow box beside it shows it at 32px. The ThereIsNoEarthB logo is used if you leave this empty. The 32px, 180px and 512px versions are made for you.</p>
+          <p class="field__hint">The small picture in the browser tab; the narrow box beside it shows it at 32px. The ThereIsNoEarthB logo is used if you leave this empty. The 32px and 180px versions are made for you.</p>
         </div>
         <div class="field">
           <label class="field__label" id="camp-share-label">Photo when the link is shared</label>
           <div class="image-field image-field--host" id="camp-share"></div>
-          <p class="field__hint">The picture that shows when the page link is shared. An uploaded picture is cropped to 1200 × 630. A link is used exactly as it is. The hero picture is used when this is empty.</p>
+          <p class="field__hint">The picture that shows when the page link is shared. An uploaded picture is cropped to 1200 × 630 and kept as a JPEG. A link is used exactly as it is. The hero picture is used when this is empty.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="c-share-alt">Description of that picture</label>
+          <input class="input" type="text" id="c-share-alt" maxlength="180" data-camp="shareImageAlt" autocomplete="off" placeholder="What the shared picture shows">
+          <p class="field__hint">Read out to people who cannot see the picture when the link is shared. Blank uses the campaign name.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="c-org-name">Organisation behind the campaign</label>
+          <input class="input" type="text" id="c-org-name" maxlength="120" data-camp="orgName" autocomplete="off" placeholder="ThereIsNoEarthB">
+          <p class="field__hint">Used in the machine-readable block a search engine reads, with the profile links below. Blank uses ThereIsNoEarthB.</p>
         </div>
         <div class="field">
           <label class="field__label">Social profiles in the footer</label>
