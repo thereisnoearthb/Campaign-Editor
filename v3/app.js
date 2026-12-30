@@ -86,8 +86,8 @@
     header: {
       label: 'Header',
       fields: [
-        /* the campaign line is set by the design: bold, at its own size, with no styling controls of its own */
-        { k: 'subtitle', label: 'Campaign line', type: 'text', notype: true, hint: 'The small line beside the organisation name, like Save the Forest Campaign.' },
+        /* the bar carries the organisation's mark and name only: the campaign line that used to sit
+           beside them is gone from the page, so there is no field for it here */
         { k: 'sticky', label: 'When the page scrolls', type: 'select', tr: false, options: [
           { v: 'yes', label: 'The bar stays at the top' },
           { v: 'no', label: 'The bar scrolls away with the page' }
@@ -136,6 +136,7 @@
           { v: 'no', label: 'No photo, words only' }
         ] },
         { k: 'coverPhoto', label: 'Background photo', type: 'image', noAlt: true, whenAll: [{ k: 'style', v: 'cover' }], size: '1600 × 900 or wider', hint: 'The picture behind the words, with the shade over it. Upload one or paste a link.' },
+        { k: 'coverVideo', label: 'Background video link', type: 'text', tr: false, notype: true, whenAll: [{ k: 'style', v: 'cover' }], hint: 'A YouTube link, a Vimeo link or a link to a video file. A file uploaded to GitHub and linked from there works the same way. It plays silently on its own and repeats, behind the words, and the shade strength above sits over it too. A background photo still shows until it starts.' },
         { k: 'photos', label: 'Photos', type: 'photos', when: 'yes', whenKey: 'showPhoto', hint: 'One photo shows on its own. Two or more become a slider with arrows and dots.' }
       ],
       list: {
@@ -219,7 +220,8 @@
           { k: 'title', label: 'Stage name', type: 'text' },
           { k: 'text', label: 'What it says', type: 'textarea', rows: 2 },
           { k: 'problem', label: 'Problem', type: 'textarea', rows: 2, hint: 'Optional. One line on the problem at this stage. The card view shows it under the words with a small flag, in the brand colour. Leave it empty and nothing shows.' },
-          { k: 'image', label: 'Picture (optional)', type: 'image', size: '640 \u00d7 400', hint: 'Sits under the words in the two-column grid, beside them in the card view. The card shows the picture whole, never cropped.' }
+          { k: 'image', label: 'Picture (optional)', type: 'image', size: '640 \u00d7 400', hint: 'Sits under the words in the two-column grid, beside them in the card view. The card shows the picture whole, never cropped.' },
+          { k: 'video', label: 'Video link', type: 'text', tr: false, notype: true, hint: 'A YouTube link, a Vimeo link or a link to a video file. It takes the picture\u2019s place in this stage, with a play button, and starts only when a reader presses it. Leave it empty to keep the picture.' }
         ],
         /* the facts and the source line are printed under the stages, so they are filled in after them */
         foot: [
@@ -500,11 +502,8 @@
         { k: 'heading', label: 'Headline', type: 'text' },
         { k: 'intro', label: 'Paragraph above the list', type: 'textarea', rows: 3, hint: 'Optional. A paragraph under the headline, above the table. Leave it empty and nothing shows.' },
         { k: 'note', label: 'Note', type: 'textarea', rows: 2, rich: true, hint: 'A line under the paragraph, above the table.' },
-        /* one style only: the open table. A section saved as a folded list keeps drawing as one,
-           and the panel says so rather than pretending it is a table. */
-        { k: 'style', label: 'How to show them', type: 'select', tr: false, options: [
-          { v: 'table', label: 'An open table: source, date, title and link' }
-        ] }
+        /* nothing to choose here: the sources always start minimised, and the heading opens them.
+           A section saved as the older folded list of links keeps drawing that way. */
       ],
       list: {
         k: 'items', name: 'Source', add: 'Add a source',
@@ -549,6 +548,9 @@
   /* The fields he writes a sentence in get a rich box: bold and italic inside the sentence, nothing
      else. Buttons, labels, anchors, links and the one-line UI fields stay plain. */
   /* headings take it too: an italic word inside a headline reads, even where bold would not show */
+  /* the three text sizes in Settings: a number in px for the heading, the paragraph and the other
+     text. Empty means the design default, so the field is dropped rather than written as 0. */
+  var SIZE_KEYS = { sizeHeading: 1, sizeParagraph: 1, sizeOther: 1 };
   var RICH_ONE_LINE = { heading: 1, headline: 1, title: 1 };
   /* a value a block no longer offers, kept so an older page is not silently redrawn */
   var RETIRED_CHOICES = {
@@ -781,8 +783,8 @@
     if (yt) return { ok: true, text: 'YouTube video ' + yt[1] + '. The still comes from YouTube, so a thumbnail is not needed.' };
     var vm = /(?:vimeo\.com\/(?:video\/)?|player\.vimeo\.com\/video\/)(\d{5,})/.exec(s);
     if (vm) return { ok: true, text: 'Vimeo video ' + vm[1] + '. Add a thumbnail, because Vimeo does not give the page one without a call to its servers.' };
-    if (/^https?:\/\/[^\s]+\.(mp4|m4v|webm|ogv|ogg)([?#]|$)/i.test(s)) return { ok: true, text: 'A direct video file. It plays in the page player.' };
-    return { ok: false, text: 'This is not a YouTube or Vimeo link, and it is not a direct video file, so it will not play. Check the address.' };
+    if (/^https?:\/\/[^\s]+\.(mp4|m4v|webm|ogv|ogg)([?#]|$)/i.test(s)) return { ok: true, text: 'A link to a video file. It plays in the page player.' };
+    return { ok: false, text: 'This is not a YouTube or Vimeo link, and it is not a link to a video file, so it will not play. Check the address.' };
   }
 
   /* a card is a video unless it says words only. Cards saved before audio was dropped
@@ -1509,8 +1511,14 @@
     }
     var campBg = campaignBg();
     var ownBg = /^#[0-9a-f]{6}$/i.test(String(section.bg || '')) ? section.bg.toLowerCase() : '';
-    var bgPick = String(section.bg || '') === 'campaign' ? 'campaign'
-      : (!ownBg ? 'default' : (ownBg === '#ffffff' ? 'white' : (ownBg === '#000000' ? 'black' : 'custom')));
+    /* a picture or a video is a background of its own, so while one is chosen the colour choices
+       keep their saved values but are not drawn. The header, the footer and a custom code block keep
+       the choices they always had and are offered no picture or video. */
+    var bgKind = String(section.bgType || '');
+    var mediaBg = bgKind === 'photo' || bgKind === 'video';
+    var allowMedia = !/^(header|footer|code)$/.test(section.type);
+    var bgPick = mediaBg ? bgKind : (String(section.bg || '') === 'campaign' ? 'campaign'
+      : (!ownBg ? 'default' : (ownBg === '#ffffff' ? 'white' : (ownBg === '#000000' ? 'black' : 'custom'))));
     var bgChoices = [
       { v: 'default', label: 'Default' },
       { v: 'campaign', label: 'Campaign colour' },
@@ -1518,6 +1526,10 @@
       { v: 'black', label: 'Black' },
       { v: 'custom', label: 'Custom colour' }
     ];
+    if (allowMedia) {
+      bgChoices.push({ v: 'photo', label: 'A photo' });
+      bgChoices.push({ v: 'video', label: 'A video' });
+    }
     var ownAcc = /^#[0-9a-f]{6}$/i.test(String(section.accent || '')) ? section.accent.toLowerCase() : '';
     var campAcc = /^#[0-9a-f]{6}$/i.test(String(state.campaign.accent || '')) ? state.campaign.accent : '#2e4a79';
     var fontChoices = function (list, current, fallbackLabel) {
@@ -1543,6 +1555,14 @@
         '<input class="color color--sm" type="color" id="sbg-' + si + '" data-si="' + si + '" data-ii="" data-k="bg" value="' + (ownBg || campBg) + '" aria-label="Section background colour">' +
         '<input class="mini__hex" type="text" id="sbghex-' + si + '" data-si="' + si + '" data-ii="" data-k="bg" value="' + esc(ownBg) + '" placeholder="' + campBg + '" spellcheck="false" aria-label="Section background hex code" autocomplete="off">' +
         '</span></div>' : '') +
+      (bgPick === 'photo' ? '<div class="mini">' + fieldHtml(si, '', { k: 'bgPhoto', label: 'Background photo', type: 'image', noAlt: true, size: '1600 \u00d7 900 or wider', hint: 'The picture behind this whole section, with the darkness over it. Upload one or paste a link.' }, section, editLang) + '</div>' : '') +
+      (bgPick === 'video' ? '<div class="mini">' + fieldHtml(si, '', { k: 'bgVideo', label: 'Background video link', type: 'text', tr: false, notype: true, hint: 'A YouTube link, a Vimeo link or a link to a video file. A file uploaded to GitHub and linked from there works the same way. It plays silently, on its own, and repeats.' }, section, editLang) + '</div>' : '') +
+      (mediaBg ? '<div class="mini"><label class="mini__label" for="sbgshade-' + si + '">Darkness over it</label>' +
+        '<select class="mini__select" id="sbgshade-' + si + '" data-si="' + si + '" data-ii="" data-k="bgShade">' +
+        ['20', '30', '40', '50', '60', '70', '80', '90'].map(function (v) {
+          return '<option value="' + v + '"' + (String(section.bgShade || '60') === v ? ' selected' : '') + '>' + v + '%</option>';
+        }).join('') +
+        '</select></div>' : '') +
       '<div class="mini"><label class="mini__label" for="hfont-' + si + '">Heading font</label>' +
       '<select class="mini__select" id="hfont-' + si + '" data-si="' + si + '" data-ii="" data-k="headingFont">' + fontChoices(CS.HEADING_FONTS, section.headingFont || '', 'Campaign: ' + fontLabel(state.campaign.headingFont, 'heading')) + '</select></div>' +
       '<div class="mini"><label class="mini__label" for="bfont-' + si + '">Text font</label>' +
@@ -1872,6 +1892,10 @@
     renderThemes();
     var radiusIn = document.getElementById('c-photo-radius');
     if (radiusIn) radiusIn.value = (state.campaign.photoRadius === 0 || state.campaign.photoRadius) ? String(state.campaign.photoRadius) : '6';
+    ['sizeHeading', 'sizeParagraph', 'sizeOther'].forEach(function (k) {
+      var box = document.getElementById('c-' + k.replace(/[A-Z]/g, function (m) { return '-' + m.toLowerCase(); }));
+      if (box) box.value = (state.campaign[k] === 0 || state.campaign[k]) ? String(state.campaign[k]) : '';
+    });
     if (els.headingFont) els.headingFont.value = state.campaign.headingFont || 'fraunces';
     if (els.bodyFont) els.bodyFont.value = state.campaign.bodyFont || 'system';
     renderCampaignImages();
@@ -2255,6 +2279,7 @@
         heroPhotosOf(s).forEach(function (p, n) { map[n === 0 ? 'hero' : 'hero-' + (n + 1)] = p; });
         if (s.coverPhoto) map['hero-cover'] = s.coverPhoto;
       }
+      if (s.bgType === 'photo' && s.bgPhoto) map['bg-' + si] = s.bgPhoto;
       if (s.type === 'stages') (s.items || []).forEach(function (i, n) { if (i.image) map['stage-' + (n + 1)] = i.image; });
       if (s.type === 'voices') (s.items || []).forEach(function (i, n) { if (i.photo) map['voice-' + (n + 1)] = i.photo; });
       if (s.type === 'cards') (s.items || []).forEach(function (i, n) { if (i.image) map['card-' + (n + 1)] = i.image; });
@@ -2375,6 +2400,27 @@
   }
   function previewIconNow() { return previewIconCache.dataUrl || ''; }
 
+  /* ---------------- the page's own folds in the editor ----------------
+     The previewed page has the same two folds a reader gets. In the editor they are the editor's
+     toggles: open to begin with, foldable from the chevron end of the row, and the state he leaves
+     them in is kept across the redraw that follows every edit. Pressing the heading's words still
+     takes him to that field in the panel. */
+  var foldStateMap = null;
+  function foldState() { if (!foldStateMap) foldStateMap = {}; return foldStateMap; }
+  function foldKey(det) {
+    var m = String(det.className || '').match(/fold--([a-z0-9-]+)/);
+    if (m) return m[1];
+    var all = det.parentNode ? Array.prototype.slice.call(det.parentNode.querySelectorAll('details')) : [];
+    return 'fold' + all.indexOf(det);
+  }
+  function applyFoldState(doc) {
+    if (!doc) return;
+    Array.prototype.forEach.call(doc.querySelectorAll('details.fold'), function (det) {
+      var k = foldKey(det);
+      if (Object.prototype.hasOwnProperty.call(foldState(), k)) det.open = !!foldState()[k];
+    });
+  }
+
   function renderPreview() {
     if (suppressPreview) return;
     previewIcon();
@@ -2392,7 +2438,7 @@
     try { frameDoc = els.preview.contentDocument; } catch (err) { frameDoc = null; }
     if (!frameDoc || !frameDoc.documentElement) return;
     try {
-      frameDoc.open(); frameDoc.write(lastPreviewHtml); frameDoc.close(); return;
+      frameDoc.open(); frameDoc.write(lastPreviewHtml); frameDoc.close(); applyFoldState(frameDoc); return;
     } catch (err) { /* a local file cannot be written across frames: ask the frame to take it */ }
     try { els.preview.contentWindow.postMessage({ pvHtml: lastPreviewHtml }, location.origin); } catch (err2) {}
   }
@@ -3295,6 +3341,16 @@
          button starts the player in place, and the preview must not also walk off to YouTube */
       if (e.defaultPrevented) return;
       var t = e.target;
+      /* the chevron end of a folded heading folds and unfolds it here as it does on the page, and the
+         state is kept. The heading's own words are left to the field jump below. */
+      var foldSum = t && t.closest ? t.closest('details.fold>summary') : null;
+      if (foldSum && !t.closest('[data-t]')) {
+        e.preventDefault();
+        var foldDet = foldSum.parentNode;
+        foldDet.open = !foldDet.open;
+        foldState()[foldKey(foldDet)] = foldDet.open;
+        return;
+      }
       /* the language menu is the campaign's own control, not a link into the section's settings: the
          summary opens it, and a language there switches the page being edited */
       if (t && t.closest && t.closest('.locale-switch')) {
@@ -3443,6 +3499,14 @@
     var style = doc.getElementById('ce-style');
     if (!style) { style = doc.createElement('style'); style.id = 'ce-style'; doc.head.appendChild(style); }
     style.textContent = PREVIEW_CSS + (phPhone() ? '\n' + PHONE_PREVIEW_CSS : '');
+
+    /* remember where he leaves each fold, and put it back the way he left it */
+    Array.prototype.forEach.call(doc.querySelectorAll('details.fold'), function (det) {
+      if (det.__ceFold) return;
+      det.__ceFold = 1;
+      det.addEventListener('toggle', function () { foldState()[foldKey(det)] = det.open; });
+    });
+    applyFoldState(doc);
 
     var main = doc.querySelector('main');
     if (!main) return;
@@ -4119,6 +4183,11 @@
     }
     if (t.dataset && t.dataset.camp) {
       if (editLang !== primaryLang() && LOCAL_CAMPAIGN.indexOf(t.dataset.camp) >= 0) setLocaleText(state.campaign, t.dataset.camp, editLang, t.value);
+      else if (SIZE_KEYS[t.dataset.camp]) {
+        var sizeRaw = String(t.value).trim();
+        if (sizeRaw === '') delete state.campaign[t.dataset.camp];
+        else state.campaign[t.dataset.camp] = Number(sizeRaw);
+      }
       else if (t.dataset.camp === 'photoRadius' && String(t.value).trim() === '') delete state.campaign.photoRadius;
       /* a campaign that carries its own credit sentence keeps it in the same field, so typing
          there still changes the footer rather than doing nothing */
@@ -4264,11 +4333,16 @@
       if (t.dataset.k === 'bgpick') {
         var secPick = state.sections[Number(t.dataset.si)];
         if (!secPick) return;
-        if (t.value === 'default') secPick.bg = '';
-        else if (t.value === 'campaign') secPick.bg = 'campaign';
-        else if (t.value === 'white') secPick.bg = '#ffffff';
-        else if (t.value === 'black') secPick.bg = '#000000';
+        if (t.value === 'photo' || t.value === 'video') {
+          secPick.bgType = t.value;
+          secPick.bg = '';
+        }
+        else if (t.value === 'default') { secPick.bg = ''; secPick.bgType = ''; }
+        else if (t.value === 'campaign') { secPick.bgType = ''; secPick.bg = 'campaign'; }
+        else if (t.value === 'white') { secPick.bgType = ''; secPick.bg = '#ffffff'; }
+        else if (t.value === 'black') { secPick.bgType = ''; secPick.bg = '#000000'; }
         else if (t.value === 'custom') {
+          secPick.bgType = '';
           var curPick = /^#[0-9a-f]{6}$/i.test(String(secPick.bg || '')) ? secPick.bg.toLowerCase() : '';
           if (!curPick || curPick === '#ffffff' || curPick === '#000000') secPick.bg = campaignBg();
         }
@@ -4335,7 +4409,7 @@
           igLine.className = 'field__status' + (igRaw && !igOk ? ' field__status--bad' : '');
         }
       }
-      if (t.dataset.k === 'video') {
+      if (t.dataset.k === 'video' || t.dataset.k === 'coverVideo') {
         var vField = t.closest('.field');
         if (vField) {
           var vs = videoStatus(t.value);
@@ -4775,6 +4849,7 @@
     }
     if (act === 'bg-clear') {
       section.bg = '';
+      section.bgType = '';
       renderForm();
       renderPreview();
       save();
@@ -5182,7 +5257,7 @@
     return out;
   }
 
-  var SLOT_SIZES = { hero: [1600, 900], card: [720, 480], nlist: [1600, 1000], stage: [640, 640], compare: [1600, 1000], voice: [320, 320], toggle: [1600, 1000], logo: [512, 512], banner: [1600, 400], stake: [640, 360], video: [1280, 720] };
+  var SLOT_SIZES = { hero: [1600, 900], bg: [1600, 900], card: [720, 480], nlist: [1600, 1000], stage: [640, 640], compare: [1600, 1000], voice: [320, 320], toggle: [1600, 1000], logo: [512, 512], banner: [1600, 400], stake: [640, 360], video: [1280, 720] };
   /* The download writes each picture at twice the size the page lays it out at, so it stays sharp
      on a phone held at arm's length. The page still declares the layout size, so the picture is
      drawn where it always was and only the file behind it is finer. */
@@ -5671,7 +5746,7 @@
 
   /* the build this file came out of. It is written into the zip when the build is made, so a
      screenshot can say which build it is instead of it being a guess. */
-  var BUILD_ID = 'v1';
+  var BUILD_ID = '20261230n-2229';
 
   var dragFrom = null;
 

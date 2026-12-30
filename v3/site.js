@@ -601,6 +601,19 @@
       }
       style += '--accent:' + ownAccent + ';--on-accent:' + onAccentFor(ownAccent) + ';';
     }
+    /* a picture or a video behind the whole section. It brings its own ground: the words turn white,
+       the rules and panels go translucent, and the accent lifts so a link still reads over a
+       darkened photograph. The colour choices above are untouched and still work on their own. */
+    var bgKind = String(s.bgType || '');
+    if (bgKind === 'photo' || bgKind === 'video') {
+      var shadeN = Math.round(Number(s.bgShade));
+      if (!isFinite(shadeN) || shadeN <= 0) shadeN = 60;
+      shadeN = Math.max(0, Math.min(95, shadeN));
+      var lift = mixHex(own || accent || ACCENTS[0], '#ffffff', 0.55);
+      style += 'position:relative;isolation:isolate;overflow:hidden;--bg-shade:' + (shadeN / 100).toFixed(2) + ';' +
+        'color:#fff;--ink:#fff;--heading:#fff;--muted:rgba(255,255,255,.88);--rule:rgba(255,255,255,.3);' +
+        '--paper:transparent;--paper-2:rgba(255,255,255,.1);--accent:' + lift + ';--on-accent:' + onAccentFor(lift) + ';';
+    }
     var hf = FONTS[s.headingFont];
     if (hf && hf.role === 'heading') style += '--serif:' + hf.stack + ';';
     var bf = FONTS[s.bodyFont];
@@ -1097,15 +1110,39 @@
 
   function heroPhotoKey(i) { return i === 0 ? 'hero' : 'hero-' + (i + 1); }
 
+  function heroVideoThumb(url) {
+    var m = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(String(url || ''));
+    /* maxres is the video's own frame at 16:9: the smaller defaults carry the video letterboxed inside
+       the picture, which shows as black bands in a tall slide */
+    return m ? 'https://i.ytimg.com/vi/' + m[1] + '/maxresdefault.jpg' : '';
+  }
+
+  function heroVideoItem(url, n) {
+    var thumb = heroVideoThumb(url);
+    return '<a class="vcard__hit hero__video" href="' + esc(url) + '" data-video="' + esc(url) + '" data-shape="wide" target="_blank" rel="noopener" aria-label="Play video ' + n + '">' +
+      '<span class="vcard__thumb">' + (thumb ? '<img src="' + esc(thumb) + '" alt="" loading="lazy" decoding="async">' : '') +
+      '<span class="vcard__scrim"></span>' +
+      '<span class="vcard__play" aria-hidden="true"><svg viewBox="0 0 10 12" focusable="false"><path d="M0 0l10 6-10 6z" fill="currentColor"/></svg></span>' +
+      '</span></a>';
+  }
+
+  /* a stage shows its video in the picture's place when it has one: a play-button box that waits for a
+     tap and then plays with sound. */
+  function stageMedia(item, n, inline, imageMap, w, h, cls, lazy) {
+    var v = oneLine(item.video || '');
+    if (v) return '<span class="stage-video' + (cls ? ' ' + cls : '') + '">' + heroVideoItem(v, n) + '</span>';
+    return imgSlot('stage-' + n, inline, imageMap, altOf(item, 'image'), w, h, cls, lazy);
+  }
+
   function heroMediaHtml(s, inline, imageMap) {
     var photos = heroPhotos(s);
+    var total = photos.length;
     /* one shape, always: 4:5 portrait, the shape of a phone photo */
-    var portrait = true;
     var w = 1080, h = 1350;
     var cls = 'hero__img hero__img--portrait';
-    /* no picture means no picture: nothing is reserved and nothing is drawn */
-    if (!photos.length) return '';
-    if (photos.length === 1) {
+    /* no picture means nothing is reserved and nothing is drawn */
+    if (!total) return '';
+    if (total === 1) {
       return '<figure class="hero__media">' +
         imgSlot('hero', inline, imageMap, heroAltOf(s, 0), w, h, cls, false) + '</figure>';
     }
@@ -1116,13 +1153,13 @@
         (i === 0 ? '' : ' loading="lazy"') + ' decoding="async"></li>';
     }).join('');
     var dots = photos.map(function (p, i) {
-      return '<button type="button" class="slider__dot" data-slide="' + i + '" aria-label="Photo ' + (i + 1) + ' of ' + photos.length + '"' +
+      return '<button type="button" class="slider__dot" data-slide="' + i + '" aria-label="Photo ' + (i + 1) + ' of ' + total + '"' +
         (i === 0 ? ' aria-current="true"' : '') + '></button>';
     }).join('');
     return '<div class="hero__media slider" data-slider role="group" aria-roledescription="carousel" aria-label="Campaign photos" tabindex="0">' +
       '<ul class="slider__track">' + slides + '</ul>' +
-      '<button type="button" class="slider__nav slider__nav--prev" aria-label="Previous photo" hidden>\u2039</button>' +
-      '<button type="button" class="slider__nav slider__nav--next" aria-label="Next photo" hidden>\u203a</button>' +
+      '<button type="button" class="slider__nav slider__nav--prev" aria-label="Previous" hidden>\u2039</button>' +
+      '<button type="button" class="slider__nav slider__nav--next" aria-label="Next" hidden>\u203a</button>' +
       '<div class="slider__dots" hidden>' + dots + '</div>' +
       '</div>';
   }
@@ -1215,7 +1252,11 @@
     var media = heroMediaHtml(s, inline, imageMap);
     /* a hero with no words, no buttons and no picture is not published: an empty block would print as
        a blank band. The editor still shows the block so there is somewhere to type */
-    if (!PREVIEW && !media && !s.headline && !s.standfirst && !points.length && !s.pointsNote && !s.small && !acts) return '';
+    var emptyHero = !media && !s.headline && !s.standfirst && !points.length && !s.pointsNote && !s.small && !acts;
+    if (emptyHero) {
+      if (!PREVIEW) return '';
+      return [secOpen(s, 'hero hero--empty', accent), '  <div class="wrap"><p class="empty-slot">This opening is empty. Add a headline or a photo in the panel and it appears on the page.</p></div>', '</section>'].join('\n');
+    }
     if (cover) {
       /* the picture fills the block and crops to cover, so it never stretches; the shade sits
          between the picture and the words so the heading keeps its contrast on any photo */
@@ -1225,16 +1266,28 @@
       var shade = hexRgba(heroShadeColour(s, accent), heroShadeAlpha(s));
       var open = secOpen(s, 'hero hero--cover', accent).replace(/^<section([^>]*)>/,
         '<section$1 style="' + (bgSrc ? 'background-image:url(\'' + esc(bgSrc) + '\');' : '') + '--hero-shade:' + shade + '">');
+      /* a video behind the words instead of a still picture. It is silent and starts on its own, and
+         the shade the opening already draws sits over it. The photo, when there is one, stays as the
+         frame shown until the video is ready. */
+      var coverVideoUrl = oneLine(s.coverVideo || '');
+      var coverLayer = '';
+      if (coverVideoUrl) {
+        var coverMediaHtml = bgVideoHtml(coverVideoUrl, bgSrc);
+        if (coverMediaHtml) {
+          open = open.replace(' style="', ' style="isolation:isolate;overflow:hidden;');
+          coverLayer = '  <div class="sec-bg" aria-hidden="true">' + coverMediaHtml + '</div>';
+        }
+      }
       /* the side photo is its own choice, so it can sit over the background as well */
       var coverMedia = wantsPhoto && heroPhotos(s).length > 0;
-      return [open,
+      return [open].concat(coverLayer ? [coverLayer] : [], [
         '  <div class="wrap">',
         '    <div class="hero__split' + (coverMedia ? '' : ' hero__split--text') + '">',
         '      <div class="hero__text">' + text + '</div>',
         '      ' + (coverMedia ? media : ''),
         '    </div>',
         '  </div>',
-        '</section>'].join('\n');
+        '</section>']).join('\n');
     }
     if (split) {
       /* no photo means no column: the words take the full width */
@@ -1403,7 +1456,7 @@
     out.push('      </div>');
     out.push('      <ol class="scards" data-scards>');
     items.forEach(function (o, k) {
-      var img = imgSlot('stage-' + (o.n + 1), inline, imageMap, altOf(o.i, 'image'), 640, 400, 'scards__img', false);
+      var img = stageMedia(o.i, o.n + 1, inline, imageMap, 640, 400, 'scards__img', false);
       out.push('      <li class="scards__item' + (img ? '' : ' scards__item--words') + '" style="--i:' + k + '">' +
         /* the dot on the rail is drawn by the rail on a desktop and by the card itself on a phone,
            where the stages read as a plain list and the rail is a line down the left */
@@ -1429,8 +1482,12 @@
   function timelineHtml(s, inline, imageMap, pre, accent) {
     var items = rowsOf(s, function (i) { return oneLine(i.when) || oneLine(i.title) || oneLine(i.text); });
     if (!items.length) return '';
-    var out = [secOpen(s, 'timeline-sec', accent), '  <div class="wrap">'];
-    if (s.heading) out.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
+    /* the timeline folds on the page: its heading is the button a reader presses, and everything
+       under it is the section exactly as it was. The editor keeps it open so every row stays
+       clickable there, and the page a reader gets starts folded. */
+    var out = [secOpen(s, 'timeline-sec', accent), '  <div class="wrap">',
+      '    <details class="fold fold--timeline">',
+      '      <summary><h2 class="fold__label"' + T(pre, 'heading') + '>' + (oneLine(s.heading || '') ? rich(s.heading) : 'Timeline') + '</h2><span class="fold__chev" aria-hidden="true"></span></summary>'];
     if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <ol class="timeline">');
     items.forEach(function (o) {
@@ -1451,7 +1508,7 @@
       }
       out.push('    <p class="timeline__note"' + T(pre, 'note') + '>' + noteHtml + '</p>');
     }
-    out.push('  </div>', '</section>');
+    out.push('    </details>', '  </div>', '</section>');
     return out.join('\n');
   }
 
@@ -1630,7 +1687,7 @@
     out.push('    </div>');
     out.push('    <div class="stage-panels">');
     items.forEach(function (o, k) {
-      var img = imgSlot('stage-' + (o.n + 1), inline, imageMap, altOf(o.i, 'image'), 640, 640, '', true);
+      var img = stageMedia(o.i, o.n + 1, inline, imageMap, 640, 640, '', true);
       out.push('    <div class="stage-panel' + (img ? ' stage-panel--media' : '') + '" id="' + id + '-panel-' + (k + 1) + '" role="tabpanel" aria-labelledby="' + id + '-tab-' + (k + 1) + '"' + (k === 0 ? '' : ' hidden') + '>');
       out.push('      <div class="stage-panel__text">' +
         (o.i.title ? '<h3' + T(pre, 'items.' + o.n + '.title') + '>' + esc(o.i.title) + '</h3>' : '') +
@@ -1656,7 +1713,7 @@
       var n = o.n + 1;
       /* the picture sits under the words, so the number, the name and the words start at the top of
          their cell whether a stage has a picture or not, and a stage without one holds no space */
-      var img = imgSlot('stage-' + n, inline, imageMap, altOf(o.i, 'image'), 640, 400, 'stages__img', false);
+      var img = stageMedia(o.i, n, inline, imageMap, 640, 400, 'stages__img', false);
       out.push('      <li class="stages__item"><p class="stages__head"><span class="stages__n" aria-hidden="true">' + n + '</span>' +
         '<span' + T(pre, 'items.' + o.n + '.title') + '>' + esc(o.i.title) + '</span></p>' +
         (o.i.text ? '<p class="stages__note"' + T(pre, 'items.' + o.n + '.text') + '>' + prose(o.i.text) + '</p>' : '') +
@@ -1684,7 +1741,7 @@
     if (s.intro) out.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     out.push('    <ol class="stages__cells">');
     items.forEach(function (o, k) {
-      var img = imgSlot('stage-' + (o.n + 1), inline, imageMap, altOf(o.i, 'image'), 640, 400, 'stages__cell-img', false);
+      var img = stageMedia(o.i, o.n + 1, inline, imageMap, 640, 400, 'stages__cell-img', false);
       out.push('      <li class="stages__cell">' +
         '<span class="stages__cell-n" aria-hidden="true">' + (k + 1) + '</span>' +
         (o.i.title ? '<h3 class="stages__cell-title"' + T(pre, 'items.' + o.n + '.title') + '>' + esc(o.i.title) + '</h3>' : '') +
@@ -1736,6 +1793,7 @@
         '<figure class="toggle__media"></figure></div>');
       out.push('      <div class="toggle__pane" data-pane="after" data-label="' + esc(s.afterLabel || 'After') + '" hidden>' +
         '<figure class="toggle__media"></figure></div>');
+      out.push('      <p class="empty-slot">Nothing on either side yet. Add a picture or a line to Before and After and the comparison appears on the page.</p>');
     }
     out.push('    </div>', '  </div>', '</section>');
     return out.join('\n');
@@ -2196,6 +2254,7 @@
       var empty = [secOpen(s, 'banner banner--empty', accent), '  <div class="wrap">'];
       if (oneLine(s.heading || '')) empty.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
       if (oneLine(s.intro || '')) empty.push('    <p class="banner__intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
+      empty.push('    <p class="empty-slot">No picture yet. This banner is not on the page until it has one.</p>');
       empty.push('  </div>', '</section>');
       return empty.join('\n');
     }
@@ -2544,9 +2603,16 @@
        it so there is somewhere to see the block before the first source is typed. */
     if (!items.length && !PREVIEW) return '';
     /* the table style is the open record: source, date, the source's own title, and the link */
-    if (s.style === 'table') {
-      var t = [secOpen(s, 'sources sources--table', accent), '  <div class="wrap">'];
-      if (s.heading) t.push('    <h2 class="section-title"' + T(pre, 'heading') + '>' + rich(s.heading) + '</h2>');
+    /* the sources always start minimised: the heading is the button and the table sits behind it.
+       A section saved as the older folded list of links keeps drawing that way, so an old page does
+       not change shape under its author, and there is nothing to choose in the panel. */
+    if (s.style !== 'list') {
+      /* the sources fold on the page the same way the timeline does: the heading is the button, and
+         the paragraph, the note and the table behind it are exactly what they were. The editor
+         keeps it open so every row stays clickable there. */
+      var t = [secOpen(s, 'sources sources--table', accent), '  <div class="wrap">',
+        '    <details class="fold fold--sources">',
+        '      <summary><h2 class="fold__label"' + T(pre, 'heading') + '>' + (oneLine(s.heading || '') ? rich(s.heading) : 'Sources and further reading') + '</h2><span class="fold__chev" aria-hidden="true"></span></summary>'];
       if (s.intro) t.push('    <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
       if (s.note) t.push('    <p class="sources__note"' + T(pre, 'note') + '>' + prose(s.note) + '</p>');
       if (items.length) {
@@ -2562,11 +2628,12 @@
         });
         t.push('      </tbody>', '    </table>');
       }
-      t.push('  </div>', '</section>');
+      if (!items.length) t.push('    <p class="empty-slot">No sources yet. This block is not on the page until it has one.</p>');
+      t.push('    </details>', '  </div>', '</section>');
       return t.join('\n');
     }
-    /* the preview opens the block: a collapsed one hides the note from the editing surface */
-    var out = [secOpen(s, 'sources', accent), '  <div class="wrap">', '    <details' + (inline ? ' open data-ce-open="1"' : '') + '>',
+    /* closed in the preview as well as on the page: the chevron opens it while editing */
+    var out = [secOpen(s, 'sources', accent), '  <div class="wrap">', '    <details>',
       '      <summary><span' + T(pre, 'heading') + '>' + esc(s.heading || 'Sources and further reading') + '</span></summary>'];
     if (s.intro) out.push('      <p class="section-intro"' + T(pre, 'intro') + '>' + prose(s.intro) + '</p>');
     if (s.note) out.push('      <p class="sources__note"' + T(pre, 'note') + '>' + prose(s.note) + '</p>');
@@ -2582,6 +2649,7 @@
       });
       out.push('      </ol>');
     }
+    if (!items.length) out.push('      <p class="empty-slot">No sources yet. This block is not on the page until it has one.</p>');
     out.push('    </details>', '  </div>', '</section>');
     return out.join('\n');
   }
@@ -2834,9 +2902,9 @@ html:not(.no-js) .stages--row .wrap{display:block}
   --gap-para:clamp(1.125rem,2.2vw,1.5rem);  /* heading straight into a paragraph: 24 desktop, 18 phone */
   --gap-prose:clamp(.95rem,1.75vw,1.25rem);  /* one paragraph to the next: 20 desktop, 15 phone */
   --section-space:var(--space-large);
-  --step--1:clamp(.78rem,.9vw,.84rem);
-  --step-0:clamp(1rem,1.15vw,1.0625rem);
-  --step-1:clamp(1.1rem,1.35vw,1.22rem);
+  --step--1:clamp(.86rem,.97vw,.9rem);
+  --step-0:clamp(1.0625rem,1.2vw,1.125rem);
+  --step-1:clamp(1.16rem,1.42vw,1.29rem);
   --step-2:clamp(1.3rem,1.9vw,1.5rem);
   --step-3:clamp(1.6rem,2.8vw,2rem);
   --step-4:clamp(2rem,4.2vw,2.8rem);
@@ -2857,6 +2925,12 @@ p{margin:0}
 .skip:focus{left:0}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 
+/* a picture or a video behind a whole section, with a darkness over it so the words stay readable.
+   The layer sits behind the section's own content and never takes a click. */
+.sec-bg{position:absolute;inset:0;z-index:-1;overflow:hidden;background:#000;pointer-events:none}
+.sec-bg img,.sec-bg video{position:absolute;top:50%;left:50%;width:100%;height:100%;object-fit:cover;transform:translate(-50%,-50%)}
+.sec-bg iframe{position:absolute;top:50%;left:50%;width:100%;height:100%;border:0;transform:translate(-50%,-50%) scale(1.7)}
+.sec-bg__shade{position:absolute;inset:0;background:#000;opacity:var(--bg-shade,.6)}
 .site-head{border-bottom:1px solid var(--rule)}
 .site-head .wrap{padding-block:1.15rem;display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .site-head__name{font-family:var(--serif);font-size:var(--step-0);letter-spacing:.01em}
@@ -2980,7 +3054,7 @@ section[data-tone="paper"],section[data-tone="accent"],section.cta{padding-block
 }
 /* the same numbers as a row of cells, or as a stack */
 .figures--row .figures__cells{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}
-.figures--row .figures__cell{background:var(--paper);padding:1.1rem 1rem;display:flex;flex-direction:column;gap:.4rem;min-width:0}
+.figures--row .figures__cell{background:var(--paper);padding:1.1rem 1rem;display:flex;flex-direction:column;gap:.4rem;min-width:0;align-items:center;text-align:center}
 .figures--row .figures__value{font-family:var(--serif);font-size:var(--step-3);line-height:1;color:var(--accent);letter-spacing:-.02em;overflow-wrap:anywhere}
 .figures--row .figures__label{font-size:var(--step--1);line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
 .figures--stack .figures__stack{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
@@ -3143,6 +3217,21 @@ img{border-radius:var(--radius,0)}
 .vcard--wide{grid-column:span 1}
 .vcard__hit{display:flex;flex-direction:column;height:100%;color:inherit;text-decoration:none}
 .vcard__thumb{position:relative;display:block;overflow:hidden;background:var(--paper-2);border-radius:var(--radius,0)}
+/* a video slide in the opening keeps the opening's own shape, not a card's */
+.hero__media--video{display:block;line-height:0}
+.hero__media--video .vcard__hit{position:relative;display:block}
+.hero__media .vcard__thumb{aspect-ratio:4/5;border-radius:var(--radius,0);background:#1a1a1a}
+/* a stage's video takes the picture's place at the stage's own shape: the box is the picture's box,
+   and the play button fills it */
+.stage-video{display:block;position:relative;width:100%;height:auto;aspect-ratio:8/5;overflow:hidden;border-radius:.35rem;background:#1a1a1a;line-height:0}
+.stage-video .vcard__hit{position:absolute;inset:0;display:block;line-height:0}
+.stage-video .vcard__thumb{position:absolute;inset:0;display:block;aspect-ratio:auto;border-radius:0;background:#1a1a1a}
+.stage-video .vcard__thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.stages__media .stage-video{aspect-ratio:1/1}
+.stages--cards .stage-video{width:100%;height:auto;aspect-ratio:5/4;flex:0 0 auto}
+.stages--row .stage-video{width:100%;height:auto;aspect-ratio:8/5}
+.hero__media .vcard__thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero__media .vcard__play{width:3.2rem;height:3.2rem}
 .vcard--wide .vcard__thumb{aspect-ratio:16/9}
 .vcard--tall .vcard__thumb{aspect-ratio:9/16}
 .vcard__thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -3166,6 +3255,8 @@ a.vcard__hit.is-playing{cursor:default}
 .video--wide .video__thumb{aspect-ratio:16/9;width:100%}
 .video--tall .video__thumb{aspect-ratio:9/16;width:min(19rem,80%)}
 .video__poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.empty-slot{margin-top:clamp(1.2rem,2.4vw,1.8rem);padding:clamp(1.6rem,3vw,2.4rem);border:1px dashed var(--rule);border-radius:.55rem;color:var(--muted);font-size:var(--step--1);text-align:center}
+.vcard--blank{outline:1px dashed var(--rule);outline-offset:-1px;min-height:9rem}
 .video--empty .video__slot{margin-top:clamp(1.2rem,2.4vw,1.8rem);padding:clamp(1.6rem,3vw,2.4rem);border:1px dashed var(--rule);border-radius:.55rem;color:var(--muted);font-size:var(--step--1);text-align:center}
 @media (max-width:819px){
   .video--tall .video__thumb{width:min(17rem,84%)}
@@ -3473,11 +3564,36 @@ html:not(.no-js) .stages--cards .wrap{display:block}
 .share__btn:hover,.share__btn:focus-visible{color:var(--ink)}
 span.btn{cursor:default}
 
+/* a section that folds on the page: its own heading is the button a reader presses, and the
+   caret says it opens. Nothing under it changes; nothing is drawn while it is closed. */
+details.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;position:relative;padding-right:calc(1.45em + .9rem);font-family:var(--serif);font-size:var(--step-3)}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::marker{content:""}
+/* the chevron and the soft square behind it are one box, so the two can never drift apart: the
+   square is the box, and the chevron is a mask centred inside it on both axes. The last half pixel
+   is optical: a chevron pointing down sits a hair low in its own outline, so the mask is lifted by
+   that much and the turned-over state, which flips it, comes out level too. */
+details.fold>summary::after{content:none}
+/* the square is out of the flow and centred on the heading's own box, so a short heading and a
+   heading that wraps to three lines both put it at the middle of the words. In the flow it would
+   make the row as tall as the square, which is what put it low against a one-line heading. */
+.fold__chev{position:absolute;right:0;top:50%;transform:translateY(-50%);display:block;width:1.45em;height:1.45em;border-radius:.5rem;background-color:color-mix(in srgb, var(--accent) 7%, transparent);transition:background-color .15s ease}
+.fold__chev::before{content:"";position:absolute;inset:0;margin:auto;width:.85em;height:.85em;background:var(--accent);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 9l7 7 7-7' fill='none' stroke='%23000000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 9l7 7 7-7' fill='none' stroke='%23000000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;transform:translateY(-.57px);transition:transform .18s ease}
+details.fold[open] .fold__chev::before{transform:rotate(180deg) translateY(-.57px)}
+details.fold>summary:hover .fold__chev{background-color:color-mix(in srgb, var(--accent) 13%, transparent)}
+details.fold>summary:active .fold__chev{background-color:color-mix(in srgb, var(--accent) 20%, transparent)}
+details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.fold__label{display:block;font-family:var(--serif);font-weight:600;letter-spacing:-.015em;line-height:1.12;font-size:var(--step-3);max-width:24ch;color:var(--heading)}
+.fold>summary+*{margin-top:var(--gap-sub)}
+.fold>summary+p{margin-top:var(--gap-para)}
+.fold>summary+p.sources__note{margin-top:var(--gap-sub)}
+
 .sources{padding-block:var(--section-space)}
-.sources summary{cursor:pointer;font-family:var(--serif);font-size:var(--step-1);list-style:none;display:flex;align-items:center;justify-content:space-between;gap:1rem}
-.sources summary::-webkit-details-marker{display:none}
-.sources summary::after{content:"+";font-family:var(--sans);font-size:1.3rem;line-height:1;color:var(--accent)}
-.sources details[open] summary::after{content:"\\2013"}
+.sources details:not(.fold)>summary{cursor:pointer;font-family:var(--serif);font-size:var(--step-1);list-style:none;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.sources details:not(.fold)>summary::-webkit-details-marker{display:none}
+.sources details:not(.fold)>summary::marker{content:""}
+.sources details:not(.fold)>summary::after{content:"+";font-family:var(--sans);font-size:1.3rem;line-height:1;color:var(--accent)}
+.sources details:not(.fold)[open]>summary::after{content:"\\2013"}
 .sources__note{margin-top:var(--gap-sub);font-size:var(--step--1);color:var(--muted)}
 .sources ol{margin:1.1rem 0 0;padding-left:1.2rem;color:var(--muted);font-size:var(--step--1)}
 .sources li{margin-bottom:.4rem}
@@ -4953,6 +5069,28 @@ h1,h2,h3,h4{color:var(--heading)}
     return Math.max(0, Math.min(60, n));
   }
 
+  /* three text sizes from Settings: heading, paragraph, and the other text (the small print: the
+     menu, notes, labels and the source table). Each is a default for the whole page; a section with
+     its own text size keeps its own, because that size is written on the section itself. Nothing is
+     written here unless he has set one. */
+  function textSizesOf(state) {
+    var c = (state && state.campaign) || {};
+    var out = {};
+    var h = Math.round(Number(c.sizeHeading));
+    var p = Math.round(Number(c.sizeParagraph));
+    var o = Math.round(Number(c.sizeOther));
+    if (isFinite(h) && h >= 18 && h <= 64) out.heading = h;
+    if (isFinite(p) && p >= 13 && p <= 28) out.paragraph = p;
+    if (isFinite(o) && o >= 10 && o <= 22) out.other = o;
+    return out;
+  }
+
+  /* the same fluid step the per-section size uses: the number he typed is the size on a desktop,
+     and it steps down on a phone so a long page never overflows */
+  function fluidStep(px) {
+    return 'clamp(' + (px * .8 / 16).toFixed(5) + 'rem, calc(' + (px * .72 / 16).toFixed(5) + 'rem + ' + (px / 40).toFixed(5) + 'vw), ' + (px / 16).toFixed(5) + 'rem)';
+  }
+
   function buildCss(state, opts) {
     opts = opts || {};
     var accent = (state.campaign && state.campaign.accent) || ACCENTS[0];
@@ -4970,6 +5108,24 @@ h1,h2,h3,h4{color:var(--heading)}
       .replace('{{SANS}}', bf.stack);
     /* one corner radius for every picture on the page, from Settings */
     css += '\nimg{border-radius:' + photoRadiusOf(state) + 'px}';
+    /* the three text sizes, when he has set them. The other steps follow their own group, so the
+       page keeps its rhythm instead of every size being typed in. */
+    var sizes = textSizesOf(state);
+    if (sizes.heading || sizes.paragraph || sizes.other) {
+      var sizeVars = [];
+      if (sizes.heading) {
+        sizeVars.push('--step-3:' + fluidStep(sizes.heading));
+        sizeVars.push('--step-4:' + fluidStep(sizes.heading * 1.4));
+        sizeVars.push('--step-5:' + fluidStep(sizes.heading * 2.3));
+        sizeVars.push('--step-2:' + fluidStep(sizes.heading * .75));
+      }
+      if (sizes.paragraph) {
+        sizeVars.push('--step-0:' + fluidStep(sizes.paragraph));
+        sizeVars.push('--step-1:' + fluidStep(sizes.paragraph * 1.15));
+      }
+      if (sizes.other) sizeVars.push('--step--1:' + fluidStep(sizes.other));
+      css += '\n/* the text sizes set in Settings */\n:root{' + sizeVars.join(';') + '}';
+    }
     /* back to the top: a round button in the campaign colour, out of the way until it is needed */
     var onAccent = onAccentFor(accent);
     css += '\n.to-top{position:fixed;right:26px;bottom:26px;z-index:60;width:52px;height:52px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:' + accent + ';color:' + onAccent + ';cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.22);opacity:0;transition:opacity .18s ease,transform .18s ease;transform:translateY(6px)}'
@@ -5134,11 +5290,10 @@ h1,h2,h3,h4{color:var(--heading)}
      The bar sits inside <main>, so the page keeps one banner landmark and one skip link. */
 
   function headerHtml(s, inline, imageMap, pre, accent, state) {
-    /* the organisation's mark and name are fixed; the campaign line under it is the only text */
+    /* the organisation's mark and name, and nothing beside them: the campaign's own name used to sit
+       under the organisation name, and it is gone from the page at his word. The campaign name itself
+       is untouched, because the tab, the shared link and the saved project still use it. */
     var brand = ORG_NAME;
-    /* the small line under the organisation name: its own words if it has any, otherwise the campaign's
-       name, so renaming a campaign never leaves the old name on the page */
-    var sub = oneLine(s.subtitle || (state && state.campaign && state.campaign.name) || '');
     /* the campaign's own logo when it has one, the organisation's mark when it has not. The folder
        export always writes images/logo.jpg, with the mark in it as the fallback. */
     var mark = oneLine(s.logo) || ORG_LOGO;
@@ -5166,7 +5321,7 @@ h1,h2,h3,h4{color:var(--heading)}
     var cta = (btnLabel && btnHref)
       ? '<a class="site-bar__cta"' + buttonAttr(s, 'primary', pre, 'buttonLabel') + ' href="' + esc(btnHref) + '"' + (btnColour ? ' style="background:' + esc(btnColour) + ';border-color:' + esc(btnColour) + '"' : '') + '>' + iconSvg(buttonIconOf(s.buttonIcon)) + '<span' + T(pre, 'buttonLabel') + '>' + esc(btnLabel) + '</span></a>'
       : '';
-    if (!brand && !sub && !logo && !nav.length && !langs && !cta) return '';
+    if (!brand && !logo && !nav.length && !langs && !cta) return '';
     var open = secOpen(s, 'site-bar', accent);
     /* stick is the default: the bar stays at the top while the page scrolls past it */
     if (s.sticky !== 'no') open = open.replace('>', ' data-stick="on">');
@@ -5174,7 +5329,6 @@ h1,h2,h3,h4{color:var(--heading)}
     out.push('    <div class="site-bar__brand">' + logo +
       '<span class="site-bar__names">' +
       (brand ? '<span class="site-bar__name"' + T(pre, 'brand') + '>' + esc(brand) + '</span>' : '') +
-      (sub ? '<span class="site-bar__sub"' + T(pre, 'subtitle') + '>' + esc(sub) + '</span>' : '') +
       '</span></div>');
     /* on a phone the five words move behind a Menu button, so the bar keeps one row */
     var menuBtn = nav.length
@@ -5262,6 +5416,49 @@ h1,h2,h3,h4{color:var(--heading)}
     return '<footer class="page-foot"><div class="wrap">' + socialRow(state) + '<p>' + line + '</p></div></footer>';
   }
 
+  /* A background video never needs a click: it is silent, it starts on its own and it repeats, which
+     is the one case where a video on this page plays without being asked. A YouTube or Vimeo link is
+     framed at the privacy host, and a direct file plays in the page's own player. */
+  function bgVideoHtml(url, poster) {
+    var s = String(url || '').trim();
+    var posterAttr = poster ? ' poster="' + esc(poster) + '"' : '';
+    var yt = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(s);
+    if (yt) return '<iframe src="https://www.youtube-nocookie.com/embed/' + yt[1] +
+      '?autoplay=1&mute=1&loop=1&playlist=' + yt[1] +
+      /* every overlay the player lets a page switch off: no control bar, no keyboard shortcuts, no
+         fullscreen button, no annotations, no end-screen, and related videos limited to the same
+         channel. The rest of the chrome is cropped by the frame's own overscan. */
+      '&controls=0&modestbranding=1&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&showinfo=0&cc_load_policy=0"' +
+      ' title="" allow="autoplay; encrypted-media" tabindex="-1" aria-hidden="true"></iframe>';
+    var vm = /vimeo\.com\/(?:video\/)?(\d{5,})/.exec(s);
+    if (vm) return '<iframe src="https://player.vimeo.com/video/' + vm[1] +
+      '?background=1&autoplay=1&muted=1&loop=1&dnt=1" title="" allow="autoplay" tabindex="-1" aria-hidden="true"></iframe>';
+    if (/\.(mp4|m4v|webm|ogv|ogg|mov)(\?|#|$)/i.test(s)) {
+      return '<video muted autoplay loop playsinline preload="metadata"' + posterAttr + ' aria-hidden="true"><source src="' + esc(s) + '"></video>';
+    }
+    return '';
+  }
+
+  /* the picture or the video behind a section, and the shade over it. Nothing is added when the
+     section has no media background, so a page that never uses one is byte for byte what it was. */
+  function withSectionBg(html, s, n, inline, imageMap) {
+    var kind = String(s.bgType || '');
+    if (kind !== 'photo' && kind !== 'video') return html;
+    var media = '';
+    if (kind === 'photo' && s.bgPhoto) {
+      var key = 'bg-' + n;
+      var src = isLinked(s.bgPhoto) ? s.bgPhoto : (inline ? (imageMap[key] || s.bgPhoto) : imageFile(key));
+      media = '<img src="' + esc(src) + '" alt="" loading="lazy" decoding="async">';
+    } else if (kind === 'video') {
+      media = bgVideoHtml(s.bgVideo);
+    }
+    if (!media) return html;
+    var at = html.indexOf('>');
+    if (at < 0) return html;
+    var layer = '<div class="sec-bg" aria-hidden="true">' + media + '<span class="sec-bg__shade"></span></div>';
+    return html.slice(0, at + 1) + layer + html.slice(at + 1);
+  }
+
   function buildBody(state, inline, imageMap) {
     var out = [];
     var accent = (state.campaign && state.campaign.accent) || ACCENTS[0];
@@ -5297,6 +5494,7 @@ h1,h2,h3,h4{color:var(--heading)}
       if (html) {
         /* the editor preview tags each section so it can be dragged and edited in place */
         if (inline) html = html.replace('<section', '<section data-ce="' + n + '"');
+        html = withSectionBg(html, s, n, inline, imageMap);
         out.push(html);
       } else if (inline) {
         /* a block with nothing in it is not published, but in the editor it stands where it is with
@@ -5316,6 +5514,7 @@ h1,h2,h3,h4{color:var(--heading)}
         if (s.showPhoto !== 'no') heroPhotos(s).forEach(function (p, n) { keys.push(heroPhotoKey(n)); });
         if (s.style === 'cover' && s.coverPhoto) keys.push('hero-cover');
       }
+      if (s.bgType === 'photo' && s.bgPhoto) keys.push('bg-' + si);
       if (s.type === 'stages') (s.items || []).forEach(function (i, n) { if (i.image) keys.push('stage-' + (n + 1)); });
       if (s.type === 'compare') {
         if (s.beforeImage) keys.push('compare-before');
